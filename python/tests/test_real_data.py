@@ -1,23 +1,27 @@
 """L2 checks against the saved MATLAB real-calibration result.
 
-Plane solvers are not ported, so those method slots are not compared. MEAS2023
-is closed form and deterministic: all ten sphere sessions are compared to
-``alltO2He`` / ``allRO2He``. The measured slot is the fiducial registration in
+Method 1 is ``plane_jnt_gh`` on the ten plane sessions. MEAS2023 is the ten
+sphere sessions. ``plane_rcim2020`` and ``plane_tro2016`` are compared on the
+same plane sessions. The measured slot is the fiducial registration in
 ``data/measure_260219_1144.mat``.
 """
 
 from __future__ import annotations
 
+import importlib
+import inspect
 from pathlib import Path
 
 import numpy as np
 import pytest
 import yaml
 from scipy.io import loadmat
+from scipy.optimize import least_squares
 
-from handeye2d.calib import sphere_meas2023
+from handeye2d.calib import plane_jnt_gh, plane_rcim2020, plane_tro2016, sphere_meas2023
 from handeye2d.fitting import plane_fit
 from handeye2d.io import load_meas2023_yaml, load_plane_yaml
+from handeye2d.metrics import calibration_error
 
 _RESULT = "real_calibration_260219_1146.mat"
 _MEASURE = "measure_260219_1144.mat"
@@ -107,6 +111,137 @@ def test_meas2023_matches_every_saved_sphere_session(
         estimated_t, estimated_R, _elapsed = sphere_meas2023(translation, rotation, centers)
         np.testing.assert_allclose(estimated_t, real_result["alltO2He"][:, index, 3], atol=1e-8)
         np.testing.assert_allclose(estimated_R, real_result["allRO2He"][:, :, index, 3], atol=1e-8)
+
+
+def test_plane_jnt_gh_matches_every_saved_plane_session(
+    real_result: dict[str, np.ndarray], repo_root: Path
+) -> None:
+    legacy = _cells(real_result["planeFiles"])
+    names = [name.replace("oct_checkerboard", "oct_plane") for name in legacy]
+    assert len(names) == 10
+    # real_calibration uses the first measured pose for every plane session.
+    initial_t = real_result["alltO2He"][:, 0, 4]
+    initial_R = real_result["allRO2He"][:, :, 0, 4]
+    sigma0 = np.asarray(real_result["sigma0"], dtype=float).reshape(-1)
+    inner = int(np.reshape(real_result["iImax"], ()))
+    outer = int(np.reshape(real_result["iOmax"], ()))
+    tolerance = float(np.reshape(real_result["tol"], ()))
+    assert outer == 50
+    for index, name in enumerate(names):
+        path = repo_root / "data" / "oct" / "plane" / name
+        translation, rotation, position, direction, scan = load_plane_yaml(path)
+        normal, distance, _residual = plane_fit(initial_t, initial_R, translation, rotation, scan)
+        result = plane_jnt_gh(
+            initial_t,
+            initial_R,
+            normal,
+            distance,
+            sigma0,
+            translation,
+            rotation,
+            position,
+            direction,
+            inner,
+            outer,
+            tolerance,
+        )
+        np.testing.assert_allclose(
+            result.tO2H, real_result["alltO2He"][:, index, 0], atol=1e-8, err_msg=name
+        )
+        np.testing.assert_allclose(
+            result.RO2H, real_result["allRO2He"][:, :, index, 0], atol=1e-8, err_msg=name
+        )
+
+
+def test_plane_rcim2020_matches_every_saved_plane_session(
+    real_result: dict[str, np.ndarray], repo_root: Path
+) -> None:
+    legacy = _cells(real_result["planeFiles"])
+    names = [name.replace("oct_checkerboard", "oct_plane") for name in legacy]
+    initial_t = real_result["alltO2He"][:, 0, 4]
+    initial_R = real_result["allRO2He"][:, :, 0, 4]
+    tolerance = float(np.reshape(real_result["tol"], ()))
+    for index, name in enumerate(names):
+        path = repo_root / "data" / "oct" / "plane" / name
+        translation, rotation, position, _direction, _scan = load_plane_yaml(path)
+        estimated_t, estimated_R, _normal, _elapsed = plane_rcim2020(
+            initial_t,
+            initial_R,
+            translation,
+            rotation,
+            position,
+            tolerance,
+        )
+        saved_t = real_result["alltO2He"][:, index, 2]
+        saved_R = real_result["allRO2He"][:, :, index, 2]
+        np.testing.assert_allclose(estimated_t, saved_t, atol=1e-8, err_msg=name)
+        _position, angle = calibration_error(saved_t, saved_R, estimated_t, estimated_R)
+        assert float(angle) <= 1e-4, name
+
+
+def test_plane_tro2016_matches_every_saved_plane_session(
+    real_result: dict[str, np.ndarray], repo_root: Path
+) -> None:
+    """Optimizer agreement on the ten saved sessions.
+
+    The rotation solve stops on MATLAB's function tolerance
+    ``1e-6 * (1 + |f|)``. On this result file the largest gap is below
+    ``1e-4`` mm and ``1e-4`` deg. The bounds are that check, not a fit to
+    the observed gap.
+    """
+    legacy = _cells(real_result["planeFiles"])
+    names = [name.replace("oct_checkerboard", "oct_plane") for name in legacy]
+    initial_t = real_result["alltO2He"][:, 0, 4]
+    initial_R = real_result["allRO2He"][:, :, 0, 4]
+    for index, name in enumerate(names):
+        path = repo_root / "data" / "oct" / "plane" / name
+        translation, rotation, _position, direction, scan = load_plane_yaml(path)
+        estimated_t, estimated_R, _normal, _elapsed = plane_tro2016(
+            initial_t, initial_R, translation, rotation, direction, scan
+        )
+        saved_t = real_result["alltO2He"][:, index, 1]
+        saved_R = real_result["allRO2He"][:, :, index, 1]
+        position_error, angle_error = calibration_error(saved_t, saved_R, estimated_t, estimated_R)
+        assert float(position_error) <= 1e-4, name
+        assert float(angle_error) <= 1e-4, name
+
+
+def test_tro2016_callback_and_fallback_agree(
+    real_result: dict[str, np.ndarray], repo_root: Path
+) -> None:
+    """The callback observer and the Jacobian observer return the same pose."""
+    tro = importlib.import_module("handeye2d.calib.plane_tro2016")
+    legacy = _cells(real_result["planeFiles"])
+    names = [name.replace("oct_checkerboard", "oct_plane") for name in legacy]
+    initial_t = real_result["alltO2He"][:, 0, 4]
+    initial_R = real_result["allRO2He"][:, :, 0, 4]
+    paths = [False]
+    if "callback" in inspect.signature(least_squares).parameters:
+        paths.append(True)
+    for name in names:
+        path = repo_root / "data" / "oct" / "plane" / name
+        translation, rotation, _position, direction, scan = load_plane_yaml(path)
+        poses = []
+        for use_callback in paths:
+            original = tro._least_squares
+
+            def replacement(fun, x0, use_callback=use_callback, original=original):
+                return original(fun, x0, callback=use_callback)
+
+            tro._least_squares = replacement
+            try:
+                estimated_t, estimated_R, _normal, _elapsed = tro.plane_tro2016(
+                    initial_t, initial_R, translation, rotation, direction, scan
+                )
+            finally:
+                tro._least_squares = original
+            poses.append((estimated_t, estimated_R))
+        if len(poses) == 2:
+            # Compare the poses directly. calibration_error takes arccos of a
+            # rotation product, and on some NumPy builds R.T @ R is not exactly
+            # identity, so an identical pose can report about 1e-6 deg.
+            np.testing.assert_allclose(poses[0][0], poses[1][0], atol=1e-12, rtol=0.0, err_msg=name)
+            np.testing.assert_allclose(poses[0][1], poses[1][1], atol=1e-12, rtol=0.0, err_msg=name)
 
 
 def test_plane_sessions_load_and_fit(real_result: dict[str, np.ndarray], repo_root: Path) -> None:

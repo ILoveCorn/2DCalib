@@ -11,8 +11,9 @@ Batch axes come first:
 
 * ``load_plane_yaml`` returns ``tH2Wn (m, 3)``, ``RH2Wn (m, 3, 3)``,
   ``pOn (m, 3)``, ``vOn (m, 3)``, ``scanO (m, n_points, 3)``. ``pOn`` and
-  ``vOn`` are fitted on each original profile. ``scanO`` is then resampled to
-  ``min(5000, shortest scan)`` with ``round(linspace)`` on the one-sided grid
+  ``vOn`` are the mean and the degree-1 ``polyfit`` of each original profile.
+  ``scanO`` is a separate resample to ``min(5000, shortest scan)`` with
+  ``round(linspace)`` on the one-sided grid
   ``1 + k * (length - 1) / (count - 1)``, rounded half away from zero. That
   grid is not ``np.linspace`` and the rounding is not ``np.round``. Octave 8.4
   builds ``linspace`` from both ends, so a rare sample can select the

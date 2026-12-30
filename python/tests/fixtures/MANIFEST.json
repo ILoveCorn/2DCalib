@@ -45,6 +45,10 @@
       "sha256": "2270f99e3f818cdef5ade220e75f6059a34b5e069a7ab91ce03e2936a2ef67ac",
       "bytes": 7323
     },
+    "sim_plane_stream.mat": {
+      "sha256": "5655027ef7f29bb57a134bce7279debb35f4ff0f2f019ac6027cdd819b22fc1e",
+      "bytes": 33994
+    },
     "sim_rcim2020.mat": {
       "sha256": "ac3f673d043cf9dd6ad10ba82ff17227ba5c8f89991370d09e0ede1ab9262ec1",
       "bytes": 2019
