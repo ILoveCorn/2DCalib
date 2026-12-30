@@ -4,8 +4,8 @@ This is ``simPlane``. Random draws come from ``rng`` in the same order as the
 MATLAB function: orientation noise, then each scan's image point and its
 image noise, then the in-plane line positions, then position noise. NumPy's
 stream is not Octave's or MATLAB's, so a fixed seed reproduces this function
-and not the committed fixture. The fixture is the solver oracle; geometry
-tests check this generator directly.
+and not the seeded Octave fixture. ``sim_plane_stream.mat`` stores the
+``rand`` and ``randn`` values Octave drew, and the test replays those values.
 
 ``Sigmat`` and ``SigmaR`` are 3×3 covariances. They must be positive definite,
 because both this function and MATLAB call ``chol`` on them. A zero ``sigmaO``

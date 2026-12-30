@@ -47,6 +47,7 @@ function export_fixtures(out_dir)
 
   activate(work.fun_patched, work.shim_dir, '');
   export_simulators(out_dir, g);
+  export_sim_plane_stream(out_dir, g, work.shim_dir);
   export_methods(out_dir, g);
   export_bug_impact(out_dir, g, work);
   fprintf('fixtures written\n');
@@ -238,6 +239,72 @@ end
 function [Sigmat, SigmaR] = tiny_pose_cov()
   Sigmat = 1e-18 * eye(3);
   SigmaR = 1e-18 * eye(3);
+end
+
+function export_sim_plane_stream(out_dir, g, shim_dir)
+  % Record the rand and randn values simPlane consumes, then the outputs.
+  % Python replays those values. NumPy's generator is not Octave's, so the
+  % seed alone cannot reproduce this fixture. rand and randn themselves are
+  % not shadowed: Octave's rng calls them, and a shadow breaks that call.
+  global STREAM_RAND STREAM_RANDN
+  STREAM_RAND = {};
+  STREAM_RANDN = {};
+  stream_dir = fullfile(shim_dir, 'stream');
+  mkdir(stream_dir);
+  source = fileread(which('simPlane'));
+  source = strrep(source, 'randn', 'STREAM_NORMAL_CALL');
+  source = strrep(source, 'rand', 'stream_rand');
+  source = strrep(source, 'STREAM_NORMAL_CALL', 'stream_randn');
+  fid = fopen(fullfile(stream_dir, 'simPlane.m'), 'w');
+  fwrite(fid, source);
+  fclose(fid);
+  write_stream_fn(stream_dir, 'stream_rand', 'rand', 'STREAM_RAND');
+  write_stream_fn(stream_dir, 'stream_randn', 'randn', 'STREAM_RANDN');
+  addpath(stream_dir, '-begin');
+  clear simPlane stream_rand stream_randn
+  Sigmat = diag([0.04, 0.01, 0.02]);
+  SigmaR = diag([1e-4, 2e-4, 1.5e-4]);
+  sigmaO = 0.02;
+  mAlpha = 3;
+  mBeta = 3;
+  rng(47);
+  [tH2Wn, RH2Wn, pOn, vOn, scanO] = simPlane( ...
+    g.pP, g.nP, g.lP, g.xMax, g.zMax, g.tO2H, g.RO2H, ...
+    Sigmat, SigmaR, sigmaO, g.alphaMax, g.betaMax, mAlpha, mBeta);
+  normalDraws = flatten_stream(STREAM_RANDN);
+  uniformDraws = flatten_stream(STREAM_RAND);
+  rmpath(stream_dir);
+  clear simPlane stream_rand stream_randn
+  s = struct('schema', 1, 'pP', g.pP, 'nP', g.nP, 'lP', g.lP, ...
+    'xMax', g.xMax, 'zMax', g.zMax, 'tO2H', g.tO2H, 'RO2H', g.RO2H, ...
+    'Sigmat', Sigmat, 'SigmaR', SigmaR, 'sigmaO', sigmaO, ...
+    'alphaMax', g.alphaMax, 'betaMax', g.betaMax, ...
+    'mAlpha', mAlpha, 'mBeta', mBeta, 'seed', 47, ...
+    'normalDraws', normalDraws, 'uniformDraws', uniformDraws, ...
+    'tH2Wn', tH2Wn, 'RH2Wn', RH2Wn, 'pOn', pOn, 'vOn', vOn, 'scanO', scanO);
+  save_struct(fullfile(out_dir, 'sim_plane_stream.mat'), s);
+  fprintf('sim_plane_stream.mat draws %d %d\n', numel(normalDraws), numel(uniformDraws));
+end
+
+function write_stream_fn(directory, name, builtin_name, global_name)
+  path = fullfile(directory, [name '.m']);
+  fid = fopen(path, 'w');
+  if fid < 0
+    error('could not write %s', path);
+  end
+  fprintf(fid, 'function r = %s(varargin)\n', name);
+  fprintf(fid, '  global %s\n', global_name);
+  fprintf(fid, '  r = %s(varargin{:});\n', builtin_name);
+  fprintf(fid, '  %s{end+1} = r;\n', global_name);
+  fprintf(fid, 'end\n');
+  fclose(fid);
+end
+
+function values = flatten_stream(cells)
+  values = zeros(0, 1);
+  for i = 1:numel(cells)
+    values = [values; cells{i}(:)]; %#ok<AGROW>
+  end
 end
 
 function export_simulators(out_dir, g)

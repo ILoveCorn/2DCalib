@@ -131,8 +131,8 @@ stricter cutoff and, below it, return the identity.
 | `test_fitting.py`, `test_metrics.py` | circle and plane fits; `calibration_error` against every fixture that stored it |
 | `test_io.py` | units, MATLAB `round(linspace)`, MEAS grouping, no LiDAR branch |
 | `test_sphere_meas2023.py` | closed form against `sphere_meas2023.mat` and a known pose |
-| `test_plane_gh.py` | joint, alternating, and decoupled solvers against the Octave plane fixtures |
-| `test_sim_plane.py` | Euler grid, plane incidence, and a reproducible NumPy stream |
+| `test_plane_gh.py` | joint, alternating, and decoupled solvers against the Octave plane fixtures, and a `ValueError` below 5 scans (4 for alternating) |
+| `test_sim_plane.py` | Euler grid, plane incidence, a reproducible NumPy stream, and replay of the Octave draws in `sim_plane_stream.mat` |
 | `test_baselines.py` | RCIM2020, IROS2015, and RCIM2022 against the Octave fixtures; the patched `ub` column index |
 | `test_sim_baselines.py` | deterministic simulator orientations, noiseless pose recovery, and the `xMax` arc |
 | `test_real_data.py` | ten MEAS2023, `plane_jnt_gh`, `plane_rcim2020`, and `plane_tro2016` sessions against `result/real_calibration_260219_1146.mat`; measured slot against `data/measure_260219_1144.mat` |
