@@ -74,7 +74,9 @@ python python/tools/octave/export_fixtures.py
 
 `tests/fixtures/MANIFEST.json` hashes array contents. MAT headers include a
 timestamp, so file bytes are not the checksum. `tests/fixtures/SOURCE.txt`
-records the Octave version and the seeds.
+records the Octave version, the seeds, and the OpenBLAS kernel. The fixture
+check sets `OPENBLAS_CORETYPE=Cooperlake`, because another kernel moves the
+SVD orientation errors by about 1e-6 deg.
 
 The noiseless plane, line, and sphere fixtures recover the hand-eye pose used
 to generate them. `plane_Alt_GH` is stopped at `iOmax = 5`, which improves on
