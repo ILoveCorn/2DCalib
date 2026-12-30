@@ -158,6 +158,10 @@ solver, `sphereFit`, the LiDAR branch of the YAML loaders, `measure.m`,
 `real_sphere.m`, and `real_filter_comparison.m`. The two bug fixes are in
 [Differences from the MATLAB code](#differences-from-the-matlab-code).
 
+`scanO` uses the one-sided MATLAB `linspace` grid and half-up rounding. It can
+differ from Octave 8.4 by one profile point on rare samples, because Octave's
+`linspace` differs from MATLAB's in the last bits.
+
 ## Simulation experiments
 
 From this directory, with the `experiments` extra installed:
