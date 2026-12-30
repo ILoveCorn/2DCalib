@@ -5,7 +5,9 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from scipy.io import savemat
 
+from compare_fixtures import _compare_file
 from fixture_io import EXPECTED_MATS, fingerprint, load_fixture, scalar
 from oracles import assert_finite, assert_rotations, matlab_round, pose_error
 
@@ -74,6 +76,37 @@ def test_manifest_and_source(fixtures_dir: Path) -> None:
         total += path.stat().st_size
     assert total < 5_000_000
     assert not (fixtures_dir / "plane_tro2016.mat").exists()
+
+
+@pytest.mark.parametrize(
+    ("name", "key", "baseline", "regenerated", "matches"),
+    [
+        ("line_rcim2022.mat", "err_R_deg", [0], [2e-6], True),
+        ("line_rcim2022.mat", "err_R_deg", [0], [8e-6], False),
+        ("line_rcim2022.mat", "err_R_deg", [0.01], [0.010002], False),
+        ("line_rcim2022.mat", "err_t", [0], [2e-6], False),
+        ("bug_impact.mat", "line_err_R_patched", [0, 20], [2e-6, 20], True),
+        ("bug_impact.mat", "line_err_R_patched", [0, 20], [2e-6, 20.000002], False),
+    ],
+)
+def test_fixture_comparison_relaxes_only_near_zero_angles(
+    tmp_path: Path,
+    name: str,
+    key: str,
+    baseline: list[float],
+    regenerated: list[float],
+    matches: bool,
+) -> None:
+    ref = tmp_path / name
+    cand = tmp_path / "candidate.mat"
+    savemat(ref, {key: baseline})
+    savemat(cand, {key: regenerated})
+    problems = _compare_file(ref, cand)
+    if matches:
+        assert not problems
+    else:
+        assert len(problems) == 1
+        assert problems[0].startswith(f"{name}:{key}\n")
 
 
 def test_sim_plane_shapes(fixtures_dir: Path) -> None:

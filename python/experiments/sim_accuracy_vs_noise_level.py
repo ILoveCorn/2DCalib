@@ -34,7 +34,7 @@ from experiments._common import (
     median_iqr,
     mediqr,
     parallel_map,
-    save_figure,
+    save_figures,
     trial_sequences,
     use_headless,
     write_outputs,
@@ -175,11 +175,7 @@ def main(argv: list[str] | None = None) -> dict:
         [item[3] for item in NOISE_METHODS],
         COV_NAMES,
     )
-    save_figure(figure, args.out, stem)
-    if not args.no_show:
-        import matplotlib.pyplot as plt
-
-        plt.show()
+    save_figures(args.out, {stem: figure}, no_show=args.no_show)
     return {
         "e_pos": e_pos,
         "e_rot": e_rot,

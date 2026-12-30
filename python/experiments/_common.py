@@ -5,13 +5,16 @@ from __future__ import annotations
 import argparse
 import multiprocessing as mp
 import os
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
-from typing import TypeVar
+from typing import TYPE_CHECKING, TypeVar
 
 import numpy as np
 from tqdm import tqdm
+
+if TYPE_CHECKING:
+    from matplotlib.figure import Figure
 
 X_MAX = 5.0
 Z_MAX = 2.0
@@ -113,13 +116,20 @@ def write_outputs(out: Path, stem: str, table: str, arrays: dict[str, np.ndarray
     return path
 
 
-def save_figure(figure, out: Path, stem: str) -> None:
+def save_figures(out: Path, figures: Mapping[str, Figure], *, no_show: bool) -> None:
+    """Save all figures before optionally displaying them together."""
     import matplotlib.pyplot as plt
 
-    out.mkdir(parents=True, exist_ok=True)
-    figure.savefig(out / f"{stem}.png", dpi=200)
-    figure.savefig(out / f"{stem}.pdf")
-    plt.close(figure)
+    try:
+        out.mkdir(parents=True, exist_ok=True)
+        for stem, figure in figures.items():
+            figure.savefig(out / f"{stem}.png", dpi=200)
+            figure.savefig(out / f"{stem}.pdf")
+        if not no_show:
+            plt.show(block=True)
+    finally:
+        for figure in figures.values():
+            plt.close(figure)
 
 
 def use_headless(no_show: bool) -> None:

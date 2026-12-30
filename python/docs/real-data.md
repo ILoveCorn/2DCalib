@@ -20,9 +20,10 @@ are not ported.
 The solver's reported time is stored and is not compared. The saved
 `planeFiles` still use the old `oct_checkerboard_*` names. The driver lists
 `data/oct/plane/oct_plane*.yaml` in sorted order, which is the same order
-after that rename. Sphere files are sorted the same way. Both counts are 10,
-so the MATLAB branch that copies the first sphere result is not used on this
-dataset.
+after that rename. Sphere files are sorted the same way. If there are fewer
+sphere sessions than plane sessions, the remaining MEAS 2023 entries reuse the
+first sphere result. If there are no sphere sessions, calibration stops before
+running any methods or writing output. Both counts are 10 in the saved dataset.
 
 `plane_tro2016` stops on MATLAB's function tolerance. On this result file the
 saved-session test bound is 1e-4 mm, and independent runs measured a worst
@@ -35,9 +36,10 @@ depends on the initial value.
 
 There is no `result/real_plane_*.mat` in the repository. The table below is
 `plane_fit`'s mean absolute residual, in millimeters, on the saved calibration
-mat. Plane methods omit the session that produced that column. Each row is one
-test session, and the last number is the mean of every finite entry. This is
-the same `fprintf` as `real_plane.m`.
+mat. Each row is one method, and each of the first ten columns is one test
+session, averaged over the calibration sessions. The three plane methods omit
+the calibration from the same session as the test data. The last column is
+the mean of all finite residuals for that method, as in `real_plane.m`.
 
 ```text
 1 - Proposed:   0.171  0.180  0.193  0.150  0.139  0.275  0.123  0.122  0.220  0.130  0.170
@@ -47,6 +49,6 @@ the same `fprintf` as `real_plane.m`.
 5 - Measured:   0.366  0.391  0.452  0.280  0.294  0.573  0.285  0.322  0.145  0.325  0.343
 ```
 
-On this mat the proposed column has the smallest overall mean (0.170 mm).
+On this mat the proposed method has the smallest overall mean (0.170 mm).
 The published table is not in the repository, and the open abstract does not
 give these digits, so this run was not scored against the paper.

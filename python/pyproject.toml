@@ -66,4 +66,4 @@ extend-exclude = ["tests/fixtures"]
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["experiments", "fixture_io", "handeye2d", "layout", "oracles"]
+known-first-party = ["compare_fixtures", "experiments", "fixture_io", "handeye2d", "layout", "oracles"]

@@ -23,6 +23,7 @@ from handeye2d.metrics import calibration_error
 from handeye2d.rotations import axang_to_rotm, eul_to_rotm
 from handeye2d.sim import sim_iros2015, sim_meas2023, sim_plane, sim_rcim2020, sim_rcim2022
 from handeye2d.sim.sim_meas2023 import sample_limits
+from handeye2d.so3 import exp, random_rotvec
 from layout import rotations, vectors
 
 _TINY = 1e-18 * np.eye(3)
@@ -192,6 +193,78 @@ def test_odd_sphere_grid_keeps_the_centre_height_at_zero() -> None:
         np.random.default_rng(0),
     )
     np.testing.assert_allclose(simulation.pcOe[:, count // 2, 1], 0.0, atol=0.0)
+
+
+def test_single_sample_rcim2020_grid_uses_matlab_endpoint() -> None:
+    normal = np.array([0.0, 0.0, 1.0])
+    simulation = sim_rcim2020(
+        np.zeros(3),
+        normal,
+        10.0,
+        5.0,
+        2.0,
+        np.zeros(3),
+        np.eye(3),
+        0.0,
+        0.0,
+        0.0,
+        1,
+        np.random.default_rng(4),
+    )
+    endpoint = eul_to_rotm([2.0 * np.pi, np.pi / 4, np.pi / 4], "ZXY")
+    expected = np.diag([-1.0, 1.0, -1.0]) @ endpoint
+    np.testing.assert_allclose(simulation.RH2Wn, expected[None], atol=1e-14)
+
+
+def test_single_sample_rcim2022_grid_uses_matlab_endpoints() -> None:
+    direction = np.array([0.0, 0.0, 1.0])
+    simulation = sim_rcim2022(
+        np.zeros(3),
+        direction,
+        10.0,
+        5.0,
+        2.0,
+        np.zeros(3),
+        np.eye(3),
+        _TINY,
+        _TINY,
+        0.0,
+        0.2,
+        0.3,
+        1,
+        1,
+        3,
+        np.random.default_rng(4),
+    )
+    frame = eul_to_rotm([0.0, 0.0, np.pi / 2], "ZYX")
+    expected = frame @ eul_to_rotm([0.0, 0.2, 0.3], "ZYX")
+    np.testing.assert_allclose(simulation.RH2Wn, expected[None], atol=1e-14)
+
+
+def test_single_sample_meas2023_grid_uses_matlab_orientation_and_height_endpoints() -> None:
+    radius = 7.5
+    seed = 4
+    simulation = sim_meas2023(
+        np.array([0.0, 0.0, 40.0]),
+        radius,
+        5.0,
+        2.0,
+        np.zeros(3),
+        np.eye(3),
+        _TINY,
+        _TINY,
+        0.0,
+        0.2,
+        0.3,
+        1,
+        1,
+        1,
+        np.random.default_rng(seed),
+    )
+    frame = exp(random_rotvec(np.random.default_rng(seed)))
+    expected = frame @ eul_to_rotm([0.0, 0.2, 0.3], "ZYX")
+    np.testing.assert_allclose(simulation.RH2Wn, expected[None], atol=1e-14)
+    np.testing.assert_allclose(simulation.pcOe[..., 1], [[0.8 * radius]], atol=1e-10)
 
 
 def test_meas2023_arc_uses_the_lateral_field_of_view() -> None:

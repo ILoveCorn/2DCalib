@@ -6,7 +6,7 @@ import numpy as np
 
 from fixture_io import load_fixture, scalar
 from handeye2d.rotations import eul_to_rotm
-from handeye2d.sim import sim_plane
+from handeye2d.sim import sim_plane, sim_plane_batch
 from layout import rotations, vectors
 
 
@@ -152,3 +152,27 @@ def test_sim_plane_is_reproducible() -> None:
     np.testing.assert_allclose(first.tH2Wn, second.tH2Wn)
     np.testing.assert_allclose(first.scanO, second.scanO)
     assert not np.allclose(first.tH2Wn, other.tH2Wn)
+
+
+def test_single_sample_orientation_grid_uses_matlab_endpoints() -> None:
+    kwargs = dict(
+        pP=np.zeros(3),
+        nP=np.array([0.0, 0.0, 1.0]),
+        lP=10.0,
+        xMax=5.0,
+        zMax=2.0,
+        tO2H=np.zeros(3),
+        RO2H=np.eye(3),
+        Sigmat=1e-30 * np.eye(3),
+        SigmaR=1e-30 * np.eye(3),
+        sigmaO=0.0,
+        alphaMax=0.2,
+        betaMax=0.3,
+        mAlpha=1,
+        mBeta=1,
+    )
+    expected = np.diag([-1.0, 1.0, -1.0]) @ eul_to_rotm([0.0, 0.2, 0.3], "ZYX")
+    single = sim_plane(**kwargs, rng=np.random.default_rng(1))
+    batch = sim_plane_batch(2, **kwargs, rng=np.random.default_rng(2))
+    np.testing.assert_allclose(single.RH2Wn, expected[None], atol=1e-14)
+    np.testing.assert_allclose(batch.RH2Wn, np.broadcast_to(expected, (2, 1, 3, 3)), atol=1e-14)

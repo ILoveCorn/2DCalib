@@ -51,10 +51,14 @@ def _store(translation, rotation, elapsed, index, method, poses) -> None:
 def calibrate(root: Path | None = None, verbose: bool = False) -> RealCalibration:
     """Run the five columns. ``root`` is the repository root."""
     root = repo_root() if root is None else Path(root)
-    plane_files = session_names(root / "data" / "oct" / "plane", "oct_plane*.yaml")
-    sphere_files = session_names(root / "data" / "oct" / "sphere", "oct_sphere*.yaml")
+    plane_dir = root / "data" / "oct" / "plane"
+    sphere_dir = root / "data" / "oct" / "sphere"
+    plane_files = session_names(plane_dir, "oct_plane*.yaml")
+    sphere_files = session_names(sphere_dir, "oct_sphere*.yaml")
     if not plane_files:
-        raise FileNotFoundError(f"no plane sessions under {root / 'data' / 'oct' / 'plane'}")
+        raise FileNotFoundError(f"no plane sessions under {plane_dir}")
+    if not sphere_files:
+        raise FileNotFoundError(f"no sphere sessions under {sphere_dir}")
     measured_t, measured_R = measured_poses(root)
     if measured_t.shape[1] < len(plane_files):
         raise ValueError(
@@ -73,9 +77,7 @@ def calibrate(root: Path | None = None, verbose: bool = False) -> RealCalibratio
     for index, name in enumerate(plane_files):
         if verbose:
             print(f"Calibration using file - {index + 1} / {count}")
-        hand_t, hand_R, position, direction, scan = load_plane_yaml(
-            root / "data" / "oct" / "plane" / name
-        )
+        hand_t, hand_R, position, direction, scan = load_plane_yaml(plane_dir / name)
         normal, distance, _residual = plane_fit(initial_t, initial_R, hand_t, hand_R, scan)
         if verbose:
             print("\tUsing method-1")
@@ -110,7 +112,7 @@ def calibrate(root: Path | None = None, verbose: bool = False) -> RealCalibratio
             print("\tUsing method-4")
         if index < len(sphere_files):
             sphere_t, sphere_R, centers, _scans = load_meas2023_yaml(
-                root / "data" / "oct" / "sphere" / sphere_files[index], MT, DIAMETER
+                sphere_dir / sphere_files[index], MT, DIAMETER
             )
             meas_t, meas_R, meas_time = sphere_meas2023(sphere_t, sphere_R, centers)
             _store(meas_t, meas_R, meas_time, index, 3, poses)

@@ -148,10 +148,15 @@ applies the same test when the solver requests the Jacobian.
 | `evaluation/sim_accuracy_vs_*.m` | `python -m experiments.sim_accuracy_vs_*` |
 | `evaluation/real_calibration.m`, `evaluation/real_plane.m` | `python -m experiments.real_calibration`, `python -m experiments.real_plane` |
 
-`plane_fit` may return `n` or `-n`; `d` flips with the normal. `pagemtimes`
-and `pagemrdivide` are `@` and `np.linalg.solve`. Quartiles in the experiment
-tables use `np.percentile(..., method="hazen")`, which matches MATLAB
-`prctile` plotting positions.
+`plane_fit` may return `n` or `-n`; `d` flips with the normal. `pagemtimes` is
+`@`. `pagemrdivide(A, B)` solves `X @ B = A`; for square, invertible `B`, use
+`np.linalg.solve(B.swapaxes(-1, -2), A.swapaxes(-1, -2)).swapaxes(-1, -2)`
+on batch-first matrices. Quartiles use `np.percentile(..., method="hazen")`,
+which matches MATLAB `prctile` plotting positions.
+
+The sphere (MEAS 2023) and line (RCIM 2022) solvers reject poses that do not
+uniquely determine the translation. The SO(3) logarithm uses a quaternion
+conversion near half-turns to avoid division by a vanishing sine.
 
 These MATLAB pieces are absent here: `plane_Jnt_GH_gpu`, every `*_debug`
 solver, `sphereFit`, the LiDAR branch of the YAML loaders, `measure.m`,
@@ -178,7 +183,8 @@ Each script takes `--n-test`, `--seed`, `--n-jobs`, `--out`, and `--no-show`.
 The noise-level script also takes `--n-plane-fit` (default 50). Every trial
 gets its own `SeedSequence`, so the sample does not depend on `--n-jobs`.
 Outputs are a `.npz` of the raw errors, a median (IQR) table, and the figures
-under `--out` (default `experiments/output/`).
+under `--out` (default `experiments/output/`). Omit `--no-show` to display
+the figures interactively when a graphical backend is available.
 
 The noise-level and measurement-count scripts run Xu, the proposed
 Gauss-Helmert method, Kang (TRO 2016), Sharifzadeh (RCIM 2020), Carlson
@@ -209,6 +215,7 @@ python -m experiments.real_plane --out experiments/output
 
 `real_calibration` reads `data/measure_260219_1144.mat` and the ten plane and
 ten sphere sessions. Every plane method starts from the first measured pose.
+At least one sphere session is required for the MEAS 2023 column.
 It writes `experiments/output/real_calibration.npz` and does not write into
 `result/`. Poses are compared with `result/real_calibration_260219_1146.mat`.
 Wall-clock time is not. Session order is the sorted file name, which matches
@@ -239,10 +246,10 @@ python tools/octave/export_fixtures.py
 
 `tests/fixtures/MANIFEST.json` hashes array contents. MAT headers include a
 timestamp, so file bytes are not the checksum. `tests/fixtures/SOURCE.txt`
-records the Octave version, the seeds, and the OpenBLAS kernel. The fixture
-check sets `OPENBLAS_CORETYPE=Haswell`, because Cooperlake needs AVX-512 and
-a Zen runner raises an illegal instruction, while another kernel moves the
-SVD orientation errors by about 1e-6 deg.
+records the provenance of the committed fixtures. The fixture comparison
+allows a few extra microdegrees only for near-zero reported rotation errors,
+where trace rounding varies across BLAS kernels. Other fields keep the usual
+tolerances, and regeneration does not require forcing a particular kernel.
 
 The noiseless plane, line, and sphere fixtures recover the hand-eye pose used
 to generate them. `plane_Alt_GH` is stopped at `iOmax = 5`, which improves on
