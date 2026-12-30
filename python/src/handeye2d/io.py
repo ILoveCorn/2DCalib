@@ -13,7 +13,8 @@ Batch axes come first:
   ``pOn (m, 3)``, ``vOn (m, 3)``, ``scanO (m, n_points, 3)``. ``pOn`` and
   ``vOn`` are the mean and the degree-1 ``polyfit`` of each original profile.
   ``scanO`` is a separate resample to ``min(5000, shortest scan)`` with
-  MATLAB's ``round(linspace)`` (half away from zero), which is not ``np.round``.
+  MATLAB's ``round(linspace)`` (half away from zero), which is not
+  ``np.linspace`` and not ``np.round``.
 * ``load_test_yaml`` keeps each scan at its own length: a tuple of ``(n_i, 3)``
   arrays. ``center_sign_y`` is ``-sign_y`` from ``pose.center_side``, or ``0``
   when that field is absent.
@@ -131,23 +132,40 @@ def _captures(filename: str | Path) -> list[dict]:
     loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
     with path.open(encoding="utf-8") as handle:
         document = yaml.load(handle, Loader=loader)
+    if not isinstance(document, dict) or "captures" not in document:
+        raise ValueError(f"{path} is missing captures")
     captures = document["captures"]
     if not captures:
         raise ValueError(f"{path} has no captures")
+    if not isinstance(captures, list):
+        raise ValueError(f"{path} captures must be a list")
     return captures
 
 
+def _field(mapping: object, key: str, path_hint: str) -> object:
+    if not isinstance(mapping, dict) or key not in mapping:
+        raise ValueError(f"capture is missing {path_hint}")
+    return mapping[key]
+
+
 def _position_mm(capture: dict) -> np.ndarray:
-    position = capture["pose"]["position"]
-    return 1000.0 * np.array([position["x"], position["y"], position["z"]], dtype=float)
+    pose = _field(capture, "pose", "pose")
+    position = _field(pose, "position", "pose.position")
+    try:
+        xyz = [position["x"], position["y"], position["z"]]
+    except (KeyError, TypeError) as exc:
+        raise ValueError("capture is missing pose.position x, y, or z") from exc
+    return 1000.0 * np.array(xyz, dtype=float)
 
 
 def _quaternion(capture: dict) -> np.ndarray:
-    orientation = capture["pose"]["orientation"]
-    return np.array(
-        [orientation["w"], orientation["x"], orientation["y"], orientation["z"]],
-        dtype=float,
-    )
+    pose = _field(capture, "pose", "pose")
+    orientation = _field(pose, "orientation", "pose.orientation")
+    try:
+        wxyz = [orientation["w"], orientation["x"], orientation["y"], orientation["z"]]
+    except (KeyError, TypeError) as exc:
+        raise ValueError("capture is missing pose.orientation w, x, y, or z") from exc
+    return np.array(wxyz, dtype=float)
 
 
 def _profile(capture: dict) -> np.ndarray:
@@ -160,6 +178,8 @@ def _profile(capture: dict) -> np.ndarray:
     z = np.asarray(points["z"], dtype=float).reshape(-1)
     if x.shape != z.shape:
         raise ValueError("points.x and points.z have different lengths")
+    if x.size < 2:
+        raise ValueError("OCT captures require at least two profile points")
     return np.column_stack((x, np.zeros(x.shape, dtype=float), z))
 
 
@@ -174,8 +194,20 @@ def _resample(points: np.ndarray, count: int) -> np.ndarray:
 
 
 def _matlab_indices(length: int, count: int) -> np.ndarray:
-    """0-based ``round(linspace(1, length, count))`` with MATLAB half-up rounding."""
-    grid = np.linspace(1.0, float(length), count)
+    """0-based ``round(linspace(1, length, count))`` with MATLAB half-up rounding.
+
+    MATLAB ``linspace`` is ``1 + k * (length - 1) / (count - 1)``, with the last
+    sample pinned to ``length``. ``np.linspace`` can land on the other side of a
+    half-integer, and ``np.round`` uses banker's rounding.
+    """
+    if count < 1:
+        raise ValueError("resample count must be positive")
+    if count == 1:
+        return np.array([0], dtype=int)
+    steps = np.arange(count - 1, dtype=float)
+    grid = np.empty(count, dtype=float)
+    grid[:-1] = 1.0 + steps * (length - 1) / (count - 1)
+    grid[-1] = float(length)
     return np.floor(grid + 0.5).astype(int) - 1
 
 

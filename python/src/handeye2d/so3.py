@@ -58,8 +58,9 @@ def log(rotation: np.ndarray) -> np.ndarray:
 
     ``rotation`` is ``(..., 3, 3)`` and the result is ``(..., 3)``. The
     coefficient is ``θ / (2 sin θ)``, and ``1/2`` when ``θ < 1e-10``. This is
-    the same expression as the MATLAB code, including near angle ``π``, where
-    ``sin θ`` is almost zero.
+    the same expression as the MATLAB code. Near angle ``π``, ``sin θ`` is
+    almost zero and the skew part of a half-turn vanishes, so the returned
+    vector can be enormous or zero. Callers here do not take logs of half-turns.
     """
     rotation = np.asarray(rotation, dtype=float)
     if rotation.shape[-2:] != (3, 3):

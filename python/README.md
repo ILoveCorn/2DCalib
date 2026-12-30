@@ -86,7 +86,9 @@ python python/tools/octave/export_fixtures.py
 
 `tests/fixtures/MANIFEST.json` hashes array contents. MAT headers include a
 timestamp, so file bytes are not the checksum. `tests/fixtures/SOURCE.txt`
-records the Octave version and the seeds.
+records the Octave version, the seeds, and the OpenBLAS kernel. The fixture
+check sets `OPENBLAS_CORETYPE=Cooperlake`, because another kernel moves the
+SVD orientation errors by about 1e-6 deg.
 
 The noiseless plane, line, and sphere fixtures recover the hand-eye pose used
 to generate them. `plane_Alt_GH` is stopped at `iOmax = 5`, which improves on
@@ -114,10 +116,15 @@ fix does change the sphere error.
 by `tests/test_bug_impact.py`:
 
 - Unpatched `line_RCIM2022` leaves `mt - 1` nonzero columns in `ub`. The patch
-  fills all `m*(mt - 1)` columns. Orientation error is unchanged, because the
-  bug is after `Rsa` is solved. A 2000-draw sample in `docs/bug-impact.md`
-  finds a smaller patched median at every noise level tested, including
-  1 mm / 1°. The six fixture trials reverse at that level.
+  fills all `m*(mt - 1)` columns. That column count is the check that the bug
+  is present. Orientation error is unchanged, because the bug is after `Rsa`
+  is solved. The same file stores six trials. With no pose noise both median
+  position errors are about 1e-7 mm. At 0.1 mm / 0.1° those six trials have
+  patched median 0.615 mm and original median 0.881 mm. At 1 mm / 1° the six
+  trials reverse: patched median 3.44 mm, original median 2.77 mm. Six trials
+  do not show that the patch lowers the position error in general. A 2000-draw
+  sample in `docs/bug-impact.md` finds a smaller patched median at every noise
+  level tested, including 1 mm / 1°.
 - With the default `xMax = 5` and `zMax = 2`, every unpatched sample stops at
   `x = zMax - 1e-4`. The patch reaches `xMax - 1e-4`. At `sigmaO = 0` the
   sphere calibration error is unchanged. With image noise the unpatched
@@ -134,17 +141,17 @@ stricter cutoff and, below it, return the identity.
 | Test module | What it checks |
 |---|---|
 | `test_fixture_integrity.py` | manifest hashes, no shim `.m` files, patch text still matches `fun/`, shapes, noiseless recovery |
-| `test_shim_scipy.py` | Euler, axis-angle, quaternion, and `rotm2eul` against SciPy; page products against NumPy / `scipy.linalg.solve` |
-| `test_bug_impact.py` | column counts, arc limits, and the error change in `bug_impact.mat` |
+| `test_shim_scipy.py` | Euler, including `ZYZ` and gimbal lock, axis-angle, quaternion, and `rotm2eul` against SciPy; page products against NumPy / `scipy.linalg.solve` |
+| `test_bug_impact.py` | column counts, arc limits, and the six stored bug-impact trials |
 | `test_so3.py`, `test_rotations.py` | Rodrigues, Jacobians, and the shim rotation cases |
 | `test_fitting.py`, `test_metrics.py` | circle and plane fits; `calibration_error` against every fixture that stored it |
-| `test_io.py` | units, MATLAB `round(linspace)`, MEAS grouping, no LiDAR branch |
+| `test_io.py` | units, MATLAB `round(linspace)`, original-profile `pOn`/`vOn`, MEAS grouping, no LiDAR branch |
 | `test_sphere_meas2023.py` | closed form against `sphere_meas2023.mat` and a known pose |
 | `test_plane_gh.py` | joint, alternating, and decoupled solvers against the Octave plane fixtures, and a `ValueError` below 5 scans (4 for alternating) |
 | `test_sim_plane.py` | Euler grid, plane incidence, a reproducible NumPy stream, and replay of the Octave draws in `sim_plane_stream.mat` |
 | `test_baselines.py` | RCIM2020, IROS2015, and RCIM2022 against the Octave fixtures; the patched `ub` column index |
 | `test_sim_baselines.py` | deterministic simulator orientations, noiseless pose recovery, and the `xMax` arc |
-| `test_real_data.py` | ten MEAS2023, `plane_jnt_gh`, `plane_rcim2020`, and `plane_tro2016` sessions against `result/real_calibration_260219_1146.mat`; measured slot against `data/measure_260219_1144.mat` |
+| `test_real_data.py` | ten MEAS2023, `plane_jnt_gh`, `plane_rcim2020`, and `plane_tro2016` sessions against `result/real_calibration_260219_1146.mat`; measured slot against `data/measure_260219_1144.mat`; plane `pOn`, `vOn`, and `scanO` against the raw profiles |
 
 ## License
 
