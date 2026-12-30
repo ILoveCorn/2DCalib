@@ -129,10 +129,18 @@ def test_method_recovers_or_matches_stored_error(fixtures_dir: Path, name: str) 
     assert int(scalar(data["schema"])) == 1
     assert_finite(data)
     assert_rotations(data["RO2He"])
-    position, angle = pose_error(data["tO2H"], data["RO2H"], data["tO2He"], data["RO2He"])
+    position, _angle = pose_error(data["tO2H"], data["RO2H"], data["tO2He"], data["RO2He"])
     pos_limit, deg_limit = RECOVERY[name]
     assert position < pos_limit
-    assert np.degrees(angle) < deg_limit
+    # Compare the rotations directly. ``arccos((trace - 1) / 2)`` turns a
+    # 1e-16 trace error into about 1e-6 deg, so the same matrices can sit on
+    # either side of this bound when the BLAS kernel changes. The Frobenius
+    # distance of the relative rotation is the same degree bound.
+    truth = np.reshape(np.asarray(data["RO2H"], float), (3, 3))
+    estimate = np.reshape(np.asarray(data["RO2He"], float), (3, 3))
+    distance = float(np.linalg.norm(estimate.T @ truth - np.eye(3)))
+    limit = 2.0 * np.sqrt(2.0) * np.sin(0.5 * np.deg2rad(deg_limit))
+    assert distance < limit
 
 
 def test_alternating_method_improves_on_the_initial_guess(fixtures_dir: Path) -> None:
