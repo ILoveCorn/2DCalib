@@ -71,6 +71,10 @@ applies the same test when the solver requests the Jacobian.
 `real_calibration` and `real_plane` follow scope B. `real_sphere` and
 `measure` are not ported.
 
+`scanO` uses the one-sided MATLAB `linspace` grid and half-up rounding. It can
+differ from Octave 8.4 by one profile point on rare samples, because Octave's
+`linspace` differs from MATLAB's in the last bits.
+
 ## Simulation experiments
 
 From this directory, with the `experiments` extra installed:
