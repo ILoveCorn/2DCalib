@@ -4,8 +4,8 @@ This is ``simPlane``. Random draws come from ``rng`` in the same order as the
 MATLAB function: orientation noise, then each scan's image point and its
 image noise, then the in-plane line positions, then position noise. NumPy's
 stream is not Octave's or MATLAB's, so a fixed seed reproduces this function
-and not the committed fixture. The fixture is the solver oracle; geometry
-tests check this generator directly.
+and not the seeded Octave fixture. ``sim_plane_stream.mat`` stores the
+``rand`` and ``randn`` values Octave drew, and the test replays those values.
 
 ``Sigmat`` and ``SigmaR`` are 3×3 covariances. They must be positive definite,
 because both this function and MATLAB call ``chol`` on them. A zero ``sigmaO``
@@ -25,6 +25,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from handeye2d.rotations import eul_to_rotm
+from handeye2d.sim._draw import draw
 from handeye2d.so3 import exp
 
 _POINTS_PER_SCAN = 20
@@ -72,7 +73,7 @@ def sim_plane(
     sensor_R, clean_R = _sensor_orientations(
         sensor_R0, hand_R, alphaMax, betaMax, int(mAlpha), int(mBeta)
     )
-    orientation_noise = orientation_chol @ _normal(rng, (3, count))
+    orientation_noise = orientation_chol @ draw(rng, (3, count))
     # Image point, then that scan's image noise, one scan at a time. The
     # geometry below is vectorized; the draws stay in this order so a seed
     # still reproduces a single call.
@@ -82,10 +83,10 @@ def sim_plane(
     for index in range(count):
         image_x[index] = xMax * rng.random()
         image_z[index] = zMax * rng.random()
-        draw = _normal(rng, (2, _POINTS_PER_SCAN, _NOISE_REPEATS))
-        scan_noise[index] = np.einsum("ij,j...->i...", image_chol, draw).mean(axis=2)
-    line_uv = _normal(rng, (2, count), kind="uniform")
-    position_noise = (position_chol @ _normal(rng, (3, count))).T
+        noise_draw = draw(rng, (2, _POINTS_PER_SCAN, _NOISE_REPEATS))
+        scan_noise[index] = np.einsum("ij,j...->i...", image_chol, noise_draw).mean(axis=2)
+    line_uv = draw(rng, (2, count), kind="uniform")
+    position_noise = (position_chol @ draw(rng, (3, count))).T
     return _assemble(
         center,
         float(lP),
@@ -150,17 +151,15 @@ def sim_plane_batch(
         sensor_R0, hand_R, alphaMax, betaMax, int(mAlpha), int(mBeta)
     )
     orientation_noise = np.einsum(
-        "ij,njk->nik", orientation_chol, _normal(rng, (count_sessions, 3, count))
+        "ij,njk->nik", orientation_chol, draw(rng, (count_sessions, 3, count))
     )
-    image_x = xMax * _normal(rng, (count_sessions, count), kind="uniform")
-    image_z = zMax * _normal(rng, (count_sessions, count), kind="uniform")
-    image_draw = _normal(rng, (count_sessions, 2, _POINTS_PER_SCAN, _NOISE_REPEATS, count))
+    image_x = xMax * draw(rng, (count_sessions, count), kind="uniform")
+    image_z = zMax * draw(rng, (count_sessions, count), kind="uniform")
+    image_draw = draw(rng, (count_sessions, 2, _POINTS_PER_SCAN, _NOISE_REPEATS, count))
     scan_noise = np.einsum("ij,nj...->ni...", image_chol, image_draw).mean(axis=3)
     scan_noise = np.moveaxis(scan_noise, -1, 1)
-    line_uv = _normal(rng, (count_sessions, 2, count), kind="uniform")
-    position_noise = np.einsum(
-        "ij,njk->nik", position_chol, _normal(rng, (count_sessions, 3, count))
-    )
+    line_uv = draw(rng, (count_sessions, 2, count), kind="uniform")
+    position_noise = np.einsum("ij,njk->nik", position_chol, draw(rng, (count_sessions, 3, count)))
     position_noise = np.moveaxis(position_noise, 1, -1)
     return _assemble_batch(
         center,
@@ -376,10 +375,3 @@ def _fit_profiles(scan: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     theta = np.arctan(slope)
     direction = np.column_stack((np.cos(theta), np.zeros(scan.shape[0]), np.sin(theta)))
     return position, direction
-
-
-def _normal(rng: np.random.Generator, shape: tuple[int, ...], kind: str = "normal") -> np.ndarray:
-    """MATLAB column-major ``randn`` / ``rand`` of the requested shape."""
-    count = int(np.prod(shape))
-    draw = rng.normal(size=count) if kind == "normal" else rng.random(size=count)
-    return draw.reshape(shape, order="F")

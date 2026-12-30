@@ -53,6 +53,30 @@ def test_small_angle_log_uses_half_the_vee() -> None:
     np.testing.assert_allclose(so3.log(rotation), [angle, 0.0, 0.0], atol=1e-18)
 
 
+def test_page_threshold_keeps_the_closed_form_above_1e_10() -> None:
+    # 1e-8 is above the page cutoff 1e-10 and below the scalar MATLAB cutoff
+    # discussion in the README. 1e-4 is still far below a 1e-3 threshold, where
+    # the Taylor coefficient and sin(theta)/theta differ by more than 1e-12.
+    for angle in (1e-8, 1e-4):
+        rotvec = np.array([angle, 0.0, 0.0])
+        rotation = so3.exp(rotvec)
+        np.testing.assert_allclose(
+            rotation,
+            Rotation.from_rotvec(rotvec).as_matrix(),
+            atol=1e-15,
+        )
+        sine = np.sin(angle) / angle
+        cosine = (1.0 - np.cos(angle)) / angle**2
+        expected = np.eye(3) + sine * so3.hat(rotvec) + cosine * (so3.hat(rotvec) @ so3.hat(rotvec))
+        np.testing.assert_allclose(rotation, expected, atol=1e-15)
+        jacobian = so3.jr(rotvec)
+        jr_c1 = (1.0 - np.cos(angle)) / angle**2
+        jr_c2 = (angle - np.sin(angle)) / angle**3
+        skew = so3.hat(rotvec)
+        expected_jr = np.eye(3) - jr_c1 * skew + jr_c2 * (skew @ skew)
+        np.testing.assert_allclose(jacobian, expected_jr, atol=1e-15)
+
+
 def test_right_jacobian_increments_the_exponential() -> None:
     rng = np.random.default_rng(1)
     rotvec = rng.normal(size=3) * 0.3
@@ -73,10 +97,22 @@ def test_jacobian_fixes_the_rotvec_and_inverts() -> None:
 
 
 def test_random_rotvec_stays_inside_the_ball_and_is_reproducible() -> None:
-    first = np.stack([so3.random_rotvec(np.random.default_rng(4)) for _ in range(30)])
-    second = np.stack([so3.random_rotvec(np.random.default_rng(4)) for _ in range(30)])
+    rng = np.random.default_rng(4)
+    first = np.stack([so3.random_rotvec(rng) for _ in range(400)])
+    replay = np.random.default_rng(4)
+    second = np.stack([so3.random_rotvec(replay) for _ in range(400)])
     np.testing.assert_allclose(first, second)
-    assert np.all(np.linalg.norm(first, axis=1) < np.pi)
+    assert len({tuple(row) for row in np.round(first, decimals=12)}) == 400
+    angles = np.linalg.norm(first, axis=1)
+    assert np.all(angles < np.pi)
+    assert np.min(angles) < 0.8
+    assert np.max(angles) > 2.4
+    # Haar density on SO(3) is (1 - cos theta) / pi. A radius of pi * U, or a
+    # skipped rejection test, shifts this mean by more than the bound below.
+    # Haar mean angle is pi/2 + 2/pi. A radius of pi * U, or a skipped
+    # rejection test, moves the sample mean by more than 0.08.
+    haar_mean = np.pi / 2.0 + 2.0 / np.pi
+    assert abs(float(np.mean(angles)) - haar_mean) < 0.08
     rotations = so3.exp(first)
     np.testing.assert_allclose(np.linalg.det(rotations), 1.0, atol=1e-10)
     other = so3.random_rotvec(np.random.default_rng(5))

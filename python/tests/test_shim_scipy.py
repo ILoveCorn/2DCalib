@@ -72,6 +72,23 @@ def test_euler_matches_scipy(fixtures_dir: Path) -> None:
         np.testing.assert_allclose(got, expected, atol=1e-10)
 
 
+def test_repeated_axis_euler_matches_scipy(fixtures_dir: Path) -> None:
+    data = load_fixture(fixtures_dir / "shim_reference.mat")
+    expected = Rotation.from_euler("ZYZ", data["eul_zyz_in"]).as_matrix()
+    np.testing.assert_allclose(_as_batch(data["eul_zyz_R"]), expected, atol=1e-10)
+
+
+def test_gimbal_lock_euler_rebuilds_the_matrix(fixtures_dir: Path) -> None:
+    data = load_fixture(fixtures_dir / "shim_reference.mat")
+    for sequence, matrix_key, euler_key in (
+        ("ZYX", "gimbal_zyx_R", "gimbal_zyx_eul"),
+        ("ZXY", "gimbal_zxy_R", "gimbal_zxy_eul"),
+    ):
+        original = _as_batch(data[matrix_key])
+        rebuilt = Rotation.from_euler(sequence, np.asarray(data[euler_key], float)).as_matrix()
+        np.testing.assert_allclose(rebuilt, original, atol=1e-8)
+
+
 def test_axis_angle_matches_scipy(fixtures_dir: Path) -> None:
     data = load_fixture(fixtures_dir / "shim_reference.mat")
     axang = np.asarray(data["axang_in"], float)

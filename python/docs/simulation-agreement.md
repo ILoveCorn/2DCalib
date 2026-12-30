@@ -15,13 +15,15 @@ those digits was therefore not scored. The numbers below are this port, seed
 loop used `--n-plane-fit 10` rather than 50; calibration errors do not use
 those extra clouds.
 
-Xu's position error and both of Tang's errors are expected to differ from the
-paper even at a much larger sample. `line_rcim2022` uses the column fix for
-`fun/calib/line_RCIM2022.m:58`. On the fixture that bug does not change the
-orientation error, and it does change the position error once pose noise is
-present (`bug-impact.md`). `sim_meas2023` clips the arc with `xMax` instead of
-`zMax` (`fun/sim/simMEAS2023.m:90`), which moves Tang by millimeters on the
-fixture. Kang uses `scipy.optimize.least_squares`, not `lsqnonlin`.
+Xu's position error is expected to differ from the paper even at a much larger
+sample. `line_rcim2022` uses the column fix for `fun/calib/line_RCIM2022.m:58`.
+On the fixture that bug does not change the orientation error, and it does
+change the position error once pose noise is present (`bug-impact.md`).
+`sim_meas2023` clips the arc with `xMax` instead of `zMax`
+(`fun/sim/simMEAS2023.m:90`). These scripts set `sigmaO = 0`, so that arc fix
+changes Tang only at round-off. The fixture that moves Tang by millimeters
+uses `sigmaO = 0.05`. Kang uses `scipy.optimize.least_squares`, not
+`lsqnonlin`.
 
 ## Noise level
 

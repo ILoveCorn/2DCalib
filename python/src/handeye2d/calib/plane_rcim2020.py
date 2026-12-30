@@ -12,6 +12,7 @@ world points. Its sign follows the SVD and can disagree with MATLAB.
 from __future__ import annotations
 
 import time
+import warnings
 
 import numpy as np
 
@@ -75,13 +76,24 @@ def _stop(
         return False
     angle = float(rotm_to_angle(rotation.T @ previous_R))
     step = float(np.hypot(np.linalg.norm(translation - previous_t), abs(angle)))
-    return step < tol or iteration > 500
+    if step < tol:
+        return True
+    if iteration > 500:
+        warnings.warn(
+            "plane_rcim2020 reached 500 iterations before the step tolerance",
+            RuntimeWarning,
+            stacklevel=3,
+        )
+        return True
+    return False
 
 
 def _count(measured_t: np.ndarray, measured_R: np.ndarray, point: np.ndarray) -> None:
     if measured_t.ndim != 2 or measured_t.shape[1] != 3:
         raise ValueError(f"tH2Wn expected (m, 3), got {measured_t.shape}")
     count = int(measured_t.shape[0])
+    if count < 9:
+        raise ValueError(f"plane_rcim2020 needs at least 9 scans, got {count}")
     if measured_R.shape != (count, 3, 3):
         raise ValueError(f"RH2Wn expected {(count, 3, 3)}, got {measured_R.shape}")
     if point.shape != (count, 3):

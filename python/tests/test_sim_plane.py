@@ -69,6 +69,66 @@ def test_sim_plane_matches_the_grid_and_stays_on_the_plane(fixtures_dir: Path) -
     np.testing.assert_allclose(np.linalg.norm(drawn.vOn, axis=1), 1.0, atol=1e-12)
 
 
+class _Replay:
+    """Replay the ``randn`` and ``rand`` values recorded from Octave."""
+
+    def __init__(self, normal: np.ndarray, uniform: np.ndarray) -> None:
+        self._normal = np.asarray(normal, dtype=float).reshape(-1)
+        self._uniform = np.asarray(uniform, dtype=float).reshape(-1)
+        self._ni = 0
+        self._ui = 0
+
+    def normal(self, size: int) -> np.ndarray:
+        stop = self._ni + int(size)
+        draw = self._normal[self._ni : stop]
+        if draw.size != int(size):
+            raise AssertionError("normal stream exhausted")
+        self._ni = stop
+        return draw
+
+    def random(self, size: int | None = None) -> np.ndarray | float:
+        count = 1 if size is None else int(size)
+        stop = self._ui + count
+        draw = self._uniform[self._ui : stop]
+        if draw.size != count:
+            raise AssertionError("uniform stream exhausted")
+        self._ui = stop
+        if size is None:
+            return float(draw[0])
+        return draw
+
+
+def test_sim_plane_matches_octave_draws(fixtures_dir: Path) -> None:
+    from layout import points
+
+    data = load_fixture(fixtures_dir / "sim_plane_stream.mat")
+    replay = _Replay(data["normalDraws"], data["uniformDraws"])
+    drawn = sim_plane(
+        vectors(data["pP"]),
+        vectors(data["nP"]),
+        scalar(data["lP"]),
+        scalar(data["xMax"]),
+        scalar(data["zMax"]),
+        vectors(data["tO2H"]),
+        rotations(data["RO2H"]),
+        np.asarray(data["Sigmat"], float),
+        np.asarray(data["SigmaR"], float),
+        scalar(data["sigmaO"]),
+        scalar(data["alphaMax"]),
+        scalar(data["betaMax"]),
+        int(scalar(data["mAlpha"])),
+        int(scalar(data["mBeta"])),
+        replay,
+    )
+    np.testing.assert_allclose(drawn.tH2Wn, vectors(data["tH2Wn"]), atol=1e-12)
+    np.testing.assert_allclose(drawn.RH2Wn, rotations(data["RH2Wn"]), atol=1e-12)
+    np.testing.assert_allclose(drawn.pOn, vectors(data["pOn"]), atol=1e-12)
+    np.testing.assert_allclose(drawn.vOn, vectors(data["vOn"]), atol=1e-12)
+    np.testing.assert_allclose(drawn.scanO, points(data["scanO"]), atol=1e-12)
+    assert replay._ni == replay._normal.size
+    assert replay._ui == replay._uniform.size
+
+
 def test_sim_plane_is_reproducible() -> None:
     kwargs = dict(
         pP=np.zeros(3),

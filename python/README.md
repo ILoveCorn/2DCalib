@@ -59,8 +59,12 @@ Names are snake_case. Batch dimensions come first (`tH2W` as `(m, 3)`,
 and no replacement for the missing `*_debug` functions. NumPy's random
 stream is not Octave's or MATLAB's, so a seed of `sim_*` does not reproduce a
 committed fixture or a MATLAB experiment table. `plane_tro2016` calls
-`scipy.optimize.least_squares` (`method='trf'`, tolerances `1e-6`) in place
-of `lsqnonlin`.
+`scipy.optimize.least_squares` (`method='trf'`) in place of `lsqnonlin`, and
+stops the rotation solve when the change in the sum of squares is below
+MATLAB's function tolerance `1e-6 * (1 + |f|)`. That point can be an early
+stop rather than a minimum, and it depends on the initial value. SciPy 1.16
+and later observe each step through the `least_squares` callback. Older SciPy
+applies the same test when the solver requests the Jacobian.
 
 Real-data scripts that come later follow scope B: the YAML loaders are in
 place; `real_calibration` and `real_plane` are not.
@@ -93,12 +97,12 @@ deviation script calls `plane_jnt_gh` and does not report inner or outer
 iteration counts. Its time column is milliseconds, which is what the MATLAB
 `fprintf` prints; that file's column header says seconds.
 
-Xu and Tang will not reproduce the paper's simulation tables. `line_rcim2022`
-fixes the column index at `fun/calib/line_RCIM2022.m:58`, and `sim_meas2023`
-clips the arc with `xMax` instead of `zMax` at `fun/sim/simMEAS2023.m:90`.
-The measured effect of those two edits is in
-[`docs/bug-impact.md`](docs/bug-impact.md). What a reduced NumPy run does and
-does not say about the paper is in
+Xu will not reproduce the paper's simulation tables. `line_rcim2022` fixes the
+column index at `fun/calib/line_RCIM2022.m:58`. `sim_meas2023` also clips the
+arc with `xMax` instead of `zMax` at `fun/sim/simMEAS2023.m:90`. These scripts
+set `sigmaO = 0`, so that arc fix changes Tang only at round-off. The measured
+effect of those two edits is in [`docs/bug-impact.md`](docs/bug-impact.md).
+What a reduced NumPy run does and does not say about the paper is in
 [`docs/simulation-agreement.md`](docs/simulation-agreement.md).
 
 ## Octave fixtures
@@ -119,7 +123,9 @@ python python/tools/octave/export_fixtures.py
 
 `tests/fixtures/MANIFEST.json` hashes array contents. MAT headers include a
 timestamp, so file bytes are not the checksum. `tests/fixtures/SOURCE.txt`
-records the Octave version and the seeds.
+records the Octave version, the seeds, and the OpenBLAS kernel. The fixture
+check sets `OPENBLAS_CORETYPE=Cooperlake`, because another kernel moves the
+SVD orientation errors by about 1e-6 deg.
 
 The noiseless plane, line, and sphere fixtures recover the hand-eye pose used
 to generate them. `plane_Alt_GH` is stopped at `iOmax = 5`, which improves on
@@ -133,8 +139,11 @@ Two bugs stay in `fun/` and are patched only on the temporary copy that builds
 these fixtures. Python implements the corrected behavior and does not keep
 the original one. The measured effect is in
 [`docs/bug-impact.md`](docs/bug-impact.md). The simulation scripts use those
-corrections, so the Xu and Tang columns are not a reproduction of the paper.
-See [`docs/simulation-agreement.md`](docs/simulation-agreement.md).
+corrections. Only the Xu column differs from the paper because of a fix:
+position and the plane-fit residual move, and orientation does not. The Tang
+arc fix changes these tables only at round-off, because the scripts use
+`sigmaO = 0`. The same fix matters when `sim_meas2023` is called with image
+noise. See [`docs/simulation-agreement.md`](docs/simulation-agreement.md).
 
 | Location | MATLAB | Corrected reference |
 |---|---|---|
@@ -145,12 +154,19 @@ See [`docs/simulation-agreement.md`](docs/simulation-agreement.md).
 by `tests/test_bug_impact.py`:
 
 - Unpatched `line_RCIM2022` leaves `mt - 1` nonzero columns in `ub`. The patch
-  fills all `m*(mt - 1)` columns. Orientation error is unchanged, because the
-  bug is after `Rsa` is solved. With no pose noise both position errors are
-  ~1e-7 mm. At 0.1 mm / 0.1° the patched position error is smaller.
+  fills all `m*(mt - 1)` columns. That column count is the check that the bug
+  is present. Orientation error is unchanged, because the bug is after `Rsa`
+  is solved. The same file stores six trials. With no pose noise both median
+  position errors are about 1e-7 mm. At 0.1 mm / 0.1° those six trials have
+  patched median 0.615 mm and original median 0.881 mm. At 1 mm / 1° the six
+  trials reverse: patched median 3.44 mm, original median 2.77 mm. Six trials
+  do not show that the patch lowers the position error in general. A 2000-draw
+  sample in `docs/bug-impact.md` finds a smaller patched median at every noise
+  level tested, including 1 mm / 1°.
 - With the default `xMax = 5` and `zMax = 2`, every unpatched sample stops at
-  `x = zMax - 1e-4`. The patch reaches `xMax - 1e-4`. On the noisy sphere
-  trials the unpatched calibration error is several times larger.
+  `x = zMax - 1e-4`. The patch reaches `xMax - 1e-4`. At `sigmaO = 0` the
+  sphere calibration error is unchanged. With image noise the unpatched
+  error is larger.
 
 Also, relative to MATLAB: Octave's random stream is not MATLAB's; there is no
 GPU variant; `*_debug` solvers are not provided. `so3.exp`, `so3.log`,
@@ -163,17 +179,17 @@ stricter cutoff and, below it, return the identity.
 | Test module | What it checks |
 |---|---|
 | `test_fixture_integrity.py` | manifest hashes, no shim `.m` files, patch text still matches `fun/`, shapes, noiseless recovery |
-| `test_shim_scipy.py` | Euler, axis-angle, quaternion, and `rotm2eul` against SciPy; page products against NumPy / `scipy.linalg.solve` |
-| `test_bug_impact.py` | column counts, arc limits, and the error change in `bug_impact.mat` |
+| `test_shim_scipy.py` | Euler, including `ZYZ` and gimbal lock, axis-angle, quaternion, and `rotm2eul` against SciPy; page products against NumPy / `scipy.linalg.solve` |
+| `test_bug_impact.py` | column counts, arc limits, and the six stored bug-impact trials |
 | `test_so3.py`, `test_rotations.py` | Rodrigues, Jacobians, and the shim rotation cases |
 | `test_fitting.py`, `test_metrics.py` | circle and plane fits; `calibration_error` against every fixture that stored it |
-| `test_io.py` | units, MATLAB `round(linspace)`, MEAS grouping, no LiDAR branch |
+| `test_io.py` | units, MATLAB `round(linspace)`, original-profile `pOn`/`vOn`, MEAS grouping, no LiDAR branch |
 | `test_sphere_meas2023.py` | closed form against `sphere_meas2023.mat` and a known pose |
-| `test_plane_gh.py` | joint, alternating, and decoupled solvers against the Octave plane fixtures |
-| `test_sim_plane.py` | Euler grid, plane incidence, and a reproducible NumPy stream |
+| `test_plane_gh.py` | joint, alternating, and decoupled solvers against the Octave plane fixtures, and a `ValueError` below 5 scans (4 for alternating) |
+| `test_sim_plane.py` | Euler grid, plane incidence, a reproducible NumPy stream, and replay of the Octave draws in `sim_plane_stream.mat` |
 | `test_baselines.py` | RCIM2020, IROS2015, and RCIM2022 against the Octave fixtures; the patched `ub` column index |
 | `test_sim_baselines.py` | deterministic simulator orientations, noiseless pose recovery, and the `xMax` arc |
-| `test_real_data.py` | ten MEAS2023, `plane_jnt_gh`, `plane_rcim2020`, and `plane_tro2016` sessions against `result/real_calibration_260219_1146.mat`; measured slot against `data/measure_260219_1144.mat` |
+| `test_real_data.py` | ten MEAS2023, `plane_jnt_gh`, `plane_rcim2020`, and `plane_tro2016` sessions against `result/real_calibration_260219_1146.mat`; measured slot against `data/measure_260219_1144.mat`; plane `pOn`, `vOn`, and `scanO` against the raw profiles |
 | `test_experiments.py` | `--n-test 2` smoke for the five simulation scripts, including parallel seeds |
 
 ## License

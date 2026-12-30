@@ -1,8 +1,7 @@
 """Closed-form sphere hand-eye calibration (Tang, MEAS 2023).
 
-This is the one calibration routine pulled into the foundation milestone so
-the saved real-data result can be checked. The other solvers are not in this
-version. There is no ``_debug`` variant and no iteration count.
+Closed-form sphere hand-eye estimate. There is no ``_debug`` variant and no
+iteration count. The other baseline solvers live beside this module.
 
 Inputs are batch-first, which is the column-major reshape of the MATLAB
 arrays used by ``sphere_MEAS2023``:

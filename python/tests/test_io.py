@@ -30,6 +30,11 @@ def test_matlab_round_linspace_is_half_away_from_zero() -> None:
     np.testing.assert_array_equal(_matlab_indices(6, 4), [0, 2, 3, 5])
     # np.round would banker's-round 0.5 differently; MATLAB round(1.5) is 2.
     np.testing.assert_array_equal(_matlab_indices(2, 2), [0, 1])
+    # linspace(1, 4, 3) = 1, 2.5, 4. Half away from zero gives 3; np.round gives 2.
+    np.testing.assert_array_equal(_matlab_indices(4, 3), [0, 2, 3])
+    # Octave round(linspace(1, 1828, 555)) selects 915 at sample 278.
+    # np.linspace lands just below 914.5 and the old half-up step selected 914.
+    np.testing.assert_array_equal(_matlab_indices(1828, 555)[277], 914)
 
 
 def test_plane_loader_converts_units_and_fits_the_line(tmp_path: Path) -> None:
@@ -73,7 +78,7 @@ def test_plane_loader_resamples_with_matlab_rounding(
     assert scan.shape == (2, 4, 3)
     np.testing.assert_allclose(scan[0, :, 0], [0.0, 2.0, 3.0, 5.0])
     np.testing.assert_allclose(scan[1, :, 0], short_x)
-    # The line uses every original sample. Resampling would move this mean.
+    # The line uses every original sample. The resampled mean of z is 1.5.
     np.testing.assert_allclose(position[0], [2.5, 0.0, 1.0])
     np.testing.assert_allclose(direction[0, 1], 0.0)
 
@@ -107,6 +112,24 @@ def test_meas_loader_groups_column_major_and_clips_the_radius(tmp_path: Path) ->
     np.testing.assert_allclose(centers[0, 1, 2], 0.0, atol=1e-8)
     assert scans[1][0].shape[1] == 3
     assert len(scans) == 2 and len(scans[0]) == 2
+
+
+def test_loader_rejects_a_document_without_captures(tmp_path: Path) -> None:
+    path = tmp_path / "oct_plane_empty.yaml"
+    path.write_text("", encoding="utf-8")
+    with pytest.raises(ValueError, match="missing captures"):
+        io.load_plane_yaml(path)
+    path.write_text("note: none\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="missing captures"):
+        io.load_plane_yaml(path)
+
+
+def test_loader_rejects_empty_profile_points(tmp_path: Path) -> None:
+    document = {"captures": [_capture([], [], (0.0, 0.0, 0.0), None)]}
+    path = tmp_path / "oct_plane_nopoints.yaml"
+    path.write_text(yaml.safe_dump(document), encoding="utf-8")
+    with pytest.raises(ValueError, match="at least two profile points"):
+        io.load_plane_yaml(path)
 
 
 def test_loader_rejects_a_lidar_capture(tmp_path: Path) -> None:
