@@ -8,7 +8,8 @@ the calibration algorithms.
 ### Added
 
 - `handeye2d` package skeleton (`numpy`, `scipy`, `pyyaml`), pytest, and ruff.
-- GitHub Actions for the Python tree, plus a manual/weekly Octave fixture check.
+- GitHub Actions for the Python tree, a wheel install check, and an Octave
+  fixture check on demand, weekly, and on pull requests that touch the fixtures.
 - Octave reference fixtures under `tests/fixtures/`, including `bug_impact.mat`.
 
 ### Noted bugs (fixed only when generating Python reference data)

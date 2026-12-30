@@ -4,6 +4,15 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "17 6 * * 1"
+  pull_request:
+    paths:
+      - "fun/**"
+      - "python/tools/octave/**"
+      - "python/tests/fixtures/**"
+      - ".github/workflows/octave-fixtures.yml"
+
+permissions:
+  contents: read
 
 jobs:
   compare:
