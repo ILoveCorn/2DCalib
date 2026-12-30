@@ -4,6 +4,15 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "17 6 * * 1"
+  pull_request:
+    paths:
+      - "fun/**"
+      - "python/tools/octave/**"
+      - "python/tests/fixtures/**"
+      - ".github/workflows/octave-fixtures.yml"
+
+permissions:
+  contents: read
 
 jobs:
   compare:
@@ -12,12 +21,21 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install Octave
         run: sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y octave
+      - name: Show the Octave version
+        run: octave --version
+      - name: Show the OpenBLAS kernel
+        run: python -c "import ctypes; lib = ctypes.CDLL('libopenblas.so.0'); lib.openblas_get_corename.restype = ctypes.c_char_p; print(lib.openblas_get_corename().decode())"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Install numeric dependencies
         run: python -m pip install "numpy>=1.26" "scipy>=1.11"
       - name: Regenerate fixtures
+        env:
+          # The committed fixtures were generated with the Cooperlake kernel.
+          # OpenBLAS picks a kernel from the runner CPU, and the SVD orientation
+          # errors then move by about 1e-6 deg. Position errors stay within 1e-13.
+          OPENBLAS_CORETYPE: Cooperlake
         run: python python/tools/octave/export_fixtures.py --out "${{ runner.temp }}/fixtures"
       - name: Compare with committed fixtures
         run: >
