@@ -5,7 +5,9 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from scipy.io import savemat
 
+from compare_fixtures import _compare_file
 from fixture_io import EXPECTED_MATS, fingerprint, load_fixture, scalar
 from oracles import assert_finite, assert_rotations, matlab_round, pose_error
 
@@ -76,6 +78,37 @@ def test_manifest_and_source(fixtures_dir: Path) -> None:
     assert not (fixtures_dir / "plane_tro2016.mat").exists()
 
 
+@pytest.mark.parametrize(
+    ("name", "key", "baseline", "regenerated", "matches"),
+    [
+        ("line_rcim2022.mat", "err_R_deg", [0], [2e-6], True),
+        ("line_rcim2022.mat", "err_R_deg", [0], [8e-6], False),
+        ("line_rcim2022.mat", "err_R_deg", [0.01], [0.010002], False),
+        ("line_rcim2022.mat", "err_t", [0], [2e-6], False),
+        ("bug_impact.mat", "line_err_R_patched", [0, 20], [2e-6, 20], True),
+        ("bug_impact.mat", "line_err_R_patched", [0, 20], [2e-6, 20.000002], False),
+    ],
+)
+def test_fixture_comparison_relaxes_only_near_zero_angles(
+    tmp_path: Path,
+    name: str,
+    key: str,
+    baseline: list[float],
+    regenerated: list[float],
+    matches: bool,
+) -> None:
+    ref = tmp_path / name
+    cand = tmp_path / "candidate.mat"
+    savemat(ref, {key: baseline})
+    savemat(cand, {key: regenerated})
+    problems = _compare_file(ref, cand)
+    if matches:
+        assert not problems
+    else:
+        assert len(problems) == 1
+        assert problems[0].startswith(f"{name}:{key}\n")
+
+
 def test_sim_plane_shapes(fixtures_dir: Path) -> None:
     data = load_fixture(fixtures_dir / "sim_plane.mat")
     assert_finite(data)
@@ -129,10 +162,18 @@ def test_method_recovers_or_matches_stored_error(fixtures_dir: Path, name: str) 
     assert int(scalar(data["schema"])) == 1
     assert_finite(data)
     assert_rotations(data["RO2He"])
-    position, angle = pose_error(data["tO2H"], data["RO2H"], data["tO2He"], data["RO2He"])
+    position, _angle = pose_error(data["tO2H"], data["RO2H"], data["tO2He"], data["RO2He"])
     pos_limit, deg_limit = RECOVERY[name]
     assert position < pos_limit
-    assert np.degrees(angle) < deg_limit
+    # Compare the rotations directly. ``arccos((trace - 1) / 2)`` turns a
+    # 1e-16 trace error into about 1e-6 deg, so the same matrices can sit on
+    # either side of this bound when the BLAS kernel changes. The Frobenius
+    # distance of the relative rotation is the same degree bound.
+    truth = np.reshape(np.asarray(data["RO2H"], float), (3, 3))
+    estimate = np.reshape(np.asarray(data["RO2He"], float), (3, 3))
+    distance = float(np.linalg.norm(estimate.T @ truth - np.eye(3)))
+    limit = 2.0 * np.sqrt(2.0) * np.sin(0.5 * np.deg2rad(deg_limit))
+    assert distance < limit
 
 
 def test_alternating_method_improves_on_the_initial_guess(fixtures_dir: Path) -> None:

@@ -20,47 +20,28 @@ end
 function a = one_rotm(R)
   tr = R(1, 1) + R(2, 2) + R(3, 3);
   cosine = max(-1, min(1, (tr - 1) / 2));
+  v = [R(3, 2) - R(2, 3); R(1, 3) - R(3, 1); R(2, 1) - R(1, 2)];
+  vnorm = norm(v);
+  if cosine < -0.9999
+    % The trace loses precision near pi and the skew can vanish entirely.
+    % Recover the axis from the largest column of (1 - cos(theta))*u*u'.
+    theta = atan2(vnorm / 2, cosine);
+    symmetric = (R + R.') / 2 - cosine * eye(3);
+    [~, k] = max(diag(symmetric));
+    u = symmetric(:, k) / norm(symmetric(:, k));
+    if dot(u, v) < 0
+      u = -u;
+    end
+    a = [u.' theta];
+    return
+  end
+
+  % Preserve the legacy trace-based angles away from half-turns.
   theta = acos(cosine);
   if theta < 1e-12
     a = [0 0 1 0];
     return
   end
-  if pi - theta < 1e-8
-    a = axang_half_turn(R, theta);
-    return
-  end
-  v = [R(3, 2) - R(2, 3); R(1, 3) - R(3, 1); R(2, 1) - R(1, 2)];
-  u = v / norm(v);
+  u = v / vnorm;
   a = [u.' theta];
-end
-
-function a = axang_half_turn(R, theta)
-  d = diag(R);
-  [~, k] = max(d);
-  u = zeros(3, 1);
-  u(k) = sqrt(max(0, (R(k, k) + 1) / 2));
-  if k == 1
-    u(2) = nonzero_sign(R(1, 2) + R(2, 1)) * sqrt(max(0, (R(2, 2) + 1) / 2));
-    u(3) = nonzero_sign(R(1, 3) + R(3, 1)) * sqrt(max(0, (R(3, 3) + 1) / 2));
-  elseif k == 2
-    u(1) = nonzero_sign(R(1, 2) + R(2, 1)) * sqrt(max(0, (R(1, 1) + 1) / 2));
-    u(3) = nonzero_sign(R(2, 3) + R(3, 2)) * sqrt(max(0, (R(3, 3) + 1) / 2));
-  else
-    u(1) = nonzero_sign(R(1, 3) + R(3, 1)) * sqrt(max(0, (R(1, 1) + 1) / 2));
-    u(2) = nonzero_sign(R(2, 3) + R(3, 2)) * sqrt(max(0, (R(2, 2) + 1) / 2));
-  end
-  nrm = norm(u);
-  if nrm < eps
-    u = [1; 0; 0];
-  else
-    u = u / nrm;
-  end
-  a = [u.' theta];
-end
-
-function s = nonzero_sign(v)
-  s = sign(v);
-  if s == 0
-    s = 1;
-  end
 end
