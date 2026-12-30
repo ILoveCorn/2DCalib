@@ -2,63 +2,63 @@
   "schema": 1,
   "files": {
     "bug_impact.mat": {
-      "sha256": "b779b74354ea4f05c7b3ddabbd8212474e74921fee897b65e373a9ee191df251",
-      "bytes": 2683
+      "sha256": "1d515e2565e7abfad7a26e3ee8f6599065811cbeaf25ae176d7a8bd37ac222a3",
+      "bytes": 2682
     },
     "line_rcim2022.mat": {
-      "sha256": "d3afeb486bc7b8ad738f83feb5cfd9a6760ae307c9949f50b3cb1ec4f5209136",
-      "bytes": 2668
+      "sha256": "7c482be3cd13e7d480116fa53ce4be83045f390057063fc0133b6c5cd196e21e",
+      "bytes": 2671
     },
     "plane_alt_gh.mat": {
-      "sha256": "73adcb543c0e657b0049f7b9bf384ef5ac472710fa23d8a4e30010c1e9dd2c40",
-      "bytes": 5629
+      "sha256": "47c8e87c412984fdaab98ea63bbdc4f9562fea69949c0f1a6b25dbfb2df241c9",
+      "bytes": 5619
     },
     "plane_iros2015.mat": {
-      "sha256": "55eb9a5f5e53671720da3babe9df41eccf1558bb381ba6b08c3eb90c894912f5",
-      "bytes": 3622
+      "sha256": "8bdbcee6e7e8a117f7af63d0a0443468b6985dac3e4e661fbb082a13640287a6",
+      "bytes": 3619
     },
     "plane_jnt_gh.mat": {
-      "sha256": "3317a5c5635a178d3705e85847cb0da59a64429d6b3fb806cd48562e2e955ef1",
+      "sha256": "17a164a0a45a898a18e0c16e6e899ffccb74ce5aa5833515fa808b50e5f4905a",
       "bytes": 5909
     },
     "plane_jnt_gh_decoupled.mat": {
-      "sha256": "4aeac3db39bb266221eaa3a0c73cbe2f4174c745d443df1a9fde32042a1fd13e",
-      "bytes": 5903
+      "sha256": "c00b5a47b008b4db3e7aa952c8de66d99534bac4e9dfabba8ea3d3c084ce4b29",
+      "bytes": 5899
     },
     "plane_rcim2020.mat": {
-      "sha256": "8876254923bb9cd520023c0194d8645585cf7b5ad1506c94f3e19dda7d77eeb9",
-      "bytes": 3464
+      "sha256": "0be77ddbdd0d660c6a81db62fc33f98af69f3006606b87c3d876e335af9c3064",
+      "bytes": 3460
     },
     "shim_reference.mat": {
-      "sha256": "2308259f112bee53b06c4c9e520853749cea38d09784766ef8892af65303394f",
+      "sha256": "6fcc536852ba0b5762ef040fa2ab2009cbb126ec9792d1acab6398f87ce53b01",
       "bytes": 5665
     },
     "sim_iros2015.mat": {
-      "sha256": "d52378ab12dd895e9ae1133391353675d9b7617851df229ec65824cec6ebb201",
-      "bytes": 3639
+      "sha256": "3111697b6b3a9b597d87fa4a44f59d24af995186cfe23e46643720f9e75eeb00",
+      "bytes": 3638
     },
     "sim_meas2023.mat": {
-      "sha256": "4c7a9374e4b2dd12f029f07c2468c3477b83170dc568641e6d8bd4dd249d22e5",
-      "bytes": 2570
+      "sha256": "166e043436eb8f50849fb1331e95a4e492b8588c8106cb97139fbb2c51c29eab",
+      "bytes": 2569
     },
     "sim_plane.mat": {
-      "sha256": "455620b7f57901c12ad6cf7862c2d82ce00ab10948c5bfabc3da8634d86928c6",
-      "bytes": 7321
+      "sha256": "2270f99e3f818cdef5ade220e75f6059a34b5e069a7ab91ce03e2936a2ef67ac",
+      "bytes": 7323
     },
     "sim_plane_stream.mat": {
       "sha256": "b8641ffe9620cc1838733e8440a2267e823c3247f6b63428e797ad0b2f1eb3fa",
       "bytes": 33993
     },
     "sim_rcim2020.mat": {
-      "sha256": "b6ce29a950c406be8f77c1e43e413b2e4fe3df9cf930391b7a0f91915729ca2d",
-      "bytes": 2018
+      "sha256": "ac3f673d043cf9dd6ad10ba82ff17227ba5c8f89991370d09e0ede1ab9262ec1",
+      "bytes": 2019
     },
     "sim_rcim2022.mat": {
-      "sha256": "01335f338ef82244627b1e9e7e606e2404aa014b31cc9bd4f6bbfee9323e8def",
-      "bytes": 3059
+      "sha256": "5bcbd01f9744cb14338b384b775dda9b285bc0bdf8b6d8c118f881eb66ae8740",
+      "bytes": 3061
     },
     "sphere_meas2023.mat": {
-      "sha256": "17d0f03ef8601423e6f436b2788dd95fa10c23c7753c1a8e2056f0dfe07da242",
+      "sha256": "d9220c2b2e5386163de37075e05cff97cce65902852ae25506a0687c9e7792c5",
       "bytes": 2249
     }
   }
