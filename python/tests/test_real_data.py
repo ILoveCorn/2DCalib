@@ -206,11 +206,11 @@ def test_tro2016_callback_and_fallback_agree(
                 tro._least_squares = original
             poses.append((estimated_t, estimated_R))
         if len(poses) == 2:
-            position_error, angle_error = calibration_error(
-                poses[0][0], poses[0][1], poses[1][0], poses[1][1]
-            )
-            assert float(position_error) <= 1e-10, name
-            assert float(angle_error) <= 1e-10, name
+            # Compare the poses directly. calibration_error takes arccos of a
+            # rotation product, and on some NumPy builds R.T @ R is not exactly
+            # identity, so an identical pose can report about 1e-6 deg.
+            np.testing.assert_allclose(poses[0][0], poses[1][0], atol=1e-12, rtol=0.0, err_msg=name)
+            np.testing.assert_allclose(poses[0][1], poses[1][1], atol=1e-12, rtol=0.0, err_msg=name)
 
 
 def test_plane_sessions_load_and_fit(real_result: dict[str, np.ndarray], repo_root: Path) -> None:
