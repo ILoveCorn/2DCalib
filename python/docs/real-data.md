@@ -25,7 +25,7 @@ so the MATLAB branch that copies the first sphere result is not used on this
 dataset.
 
 `plane_tro2016` stops on MATLAB's function tolerance. On this result file the
-largest gap after that stop is 5.4e-6 mm and 1.7e-8 in a rotation entry. The
+largest gap after that stop is 1.5e-6 mm and 1.7e-8 in a rotation entry. The
 1e-4 bounds are that check. They are not a fit to the observed gap. The
 returned pose can still be an early stop and depends on the initial value.
 
