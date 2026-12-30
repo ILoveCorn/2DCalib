@@ -72,8 +72,8 @@ The same sample with image noise does change. Median position error:
 | 0.01 | 0.794 | 0.0924 |
 | 0.05 | 8.26 | 0.443 |
 
-`sim_meas2023` samples with `xMax`. A later Monte Carlo of the Xu baseline
-should expect the position error to move, because the column fix changes the
-noisy line-direction estimate. A later Monte Carlo of the Tang baseline at
-the shipped `sigmaO = 0` should not move because of the arc fix. Those
-experiment scripts are not in this tree.
+`sim_meas2023` samples with `xMax`. The experiment scripts under
+`python/experiments/` use both corrections. The Xu medians are not a
+reproduction of the paper, because the column fix changes the noisy
+line-direction estimate. The Tang medians at the shipped `sigmaO = 0` stay
+with the unpatched arc, apart from round-off. See `simulation-agreement.md`.

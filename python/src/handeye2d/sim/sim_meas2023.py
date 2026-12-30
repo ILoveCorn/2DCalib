@@ -6,12 +6,9 @@ fixtures use the same correction. A partial arc that stops at ``zMax`` changes
 the simulated point distribution and, once image noise is present, the
 calibration error.
 
-``fun/sim/simMEAS2023.m`` sets the centre height with ``sign(pcOy)``, the same
-expression as this port. On an odd ``mt``, MATLAB ``linspace`` puts that
-middle height at exactly 0, so the sign is 0. NumPy ``linspace`` can leave
-about ``1e-16``, and ``sign`` would then return ``±1``. The middle sample is
-set to 0 so the centre scan matches MATLAB. The shipped grid ``mt = 3``,
-``rS = 7.5`` already lands on 0 in NumPy.
+``fun/sim/simMEAS2023.m`` sets the centre height with ``sign(pcOy)``. MATLAB's
+symmetric height grid has an exact zero in the middle when ``mt`` is odd
+and greater than one. With one position it uses the upper endpoint.
 
 Random draws follow the MATLAB order: one ``randSO3`` sample, orientation
 noise, the two circle-center uniforms, image noise, then position noise.
@@ -29,6 +26,7 @@ import numpy as np
 from handeye2d.fitting import circle_fit
 from handeye2d.rotations import eul_to_rotm
 from handeye2d.sim._draw import draw
+from handeye2d.sim._grid import linspace
 from handeye2d.so3 import exp, random_rotvec
 
 _POINTS_PER_SCAN = 30
@@ -72,8 +70,8 @@ def sim_meas2023(
 
     sensor_r0 = exp(random_rotvec(rng))
     beta, alpha = np.meshgrid(
-        np.linspace(-betaMax, betaMax, int(mBeta)),
-        np.linspace(-alphaMax, alphaMax, int(mAlpha)),
+        linspace(-betaMax, betaMax, int(mBeta)),
+        linspace(-alphaMax, alphaMax, int(mAlpha)),
         indexing="ij",
     )
     euler = np.column_stack((np.zeros(n_pose), alpha.ravel(order="F"), beta.ravel(order="F")))
@@ -83,10 +81,10 @@ def sim_meas2023(
     noisy_R = clean_R[:, None] @ exp(rotvec)
 
     center_x = xMax / 2.0 + 0.25 * xMax * (2.0 * rng.random(n_position) - 1.0)
-    center_y = np.linspace(-0.8 * radius, 0.8 * radius, n_position)
+    center_y = linspace(-0.8 * radius, 0.8 * radius, n_position)
     # MATLAB and Octave linspace land on exactly 0 at the middle of an odd
     # grid. NumPy can leave a few ulps, and sign() then returns ±1.
-    if n_position % 2 == 1:
+    if n_position > 1 and n_position % 2 == 1:
         center_y[n_position // 2] = 0.0
     circle_radius = np.sqrt(radius**2 - center_y**2)
     center_z = circle_radius + (zMax - circle_radius) * rng.random(n_position)

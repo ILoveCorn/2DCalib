@@ -787,6 +787,20 @@ function assert_shims()
   assert_close(quat2rotm([2 0 0 0]), eye(3), 'quat normalize');
   aR = axang2rotm([1 2 3 0.4]);
   assert_close(axang2rotm(rotm2axang(aR)), aR, 'axang roundtrip');
+
+  % A symmetric half-turn has zero skew even if its trace rounds above -1.
+  % This axis also exercises the sign ambiguity just below and above pi.
+  u = [1; 2; -3] / sqrt(14);
+  near = 1e-9;
+  half = 2 * (u * u.') - eye(3);
+  pages = cat(3, half, axang2rotm([u.' pi - near]), axang2rotm([u.' pi + near]));
+  angles = rotm2axang(pages);
+  assert(isequal(size(angles), [3 4]) && all(isfinite(angles(:))));
+  assert(all(abs(angles(:, 4) - [pi; pi - near; pi - near]) < 1e-12));
+  assert(all(angles(:, 4) <= pi));
+  assert(all(abs(sum(angles(:, 1:3).^2, 2) - 1) < 1e-12));
+  delta = axang2rotm(angles) - pages;
+  assert(max(abs(delta(:))) < 1e-12);
 end
 
 function assert_close(A, B, msg)

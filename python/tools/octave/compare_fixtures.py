@@ -2,7 +2,8 @@
 """Compare a regenerated fixture directory with the committed one.
 
 Array values are compared with a tolerance so a different BLAS build does not
-fail on roundoff. The default pytest suite instead checks MANIFEST.json hashes.
+fail on roundoff. A few extra microdegrees are allowed only for near-zero
+reported rotation errors. The default pytest suite checks MANIFEST.json hashes.
 """
 
 from __future__ import annotations
@@ -16,6 +17,23 @@ from fixture_io import EXPECTED_MATS, load_fixture
 
 RTOL = 1e-8
 ATOL = 1e-8
+NEAR_ZERO_DEG = 1e-4
+NEAR_ZERO_DEG_ATOL = 4e-6
+BUG_IMPACT_ROTATION_ERRORS = frozenset(
+    f"{method}_err_R_{variant}"
+    for method in ("line", "meas")
+    for variant in ("original", "patched")
+)
+
+
+def _assert_field_close(name: str, key: str, a: np.ndarray, b: np.ndarray) -> None:
+    if key == "err_R_deg" or (name == "bug_impact.mat" and key in BUG_IMPACT_ROTATION_ERRORS):
+        # Near zero, acos amplifies trace roundoff to microdegrees. Compare
+        # entries individually so a noisy trial elsewhere keeps its usual bound.
+        near_zero = (0 <= a) & (a <= NEAR_ZERO_DEG) & (0 <= b) & (b <= NEAR_ZERO_DEG)
+        np.testing.assert_allclose(a[near_zero], b[near_zero], rtol=RTOL, atol=NEAR_ZERO_DEG_ATOL)
+        a, b = a[~near_zero], b[~near_zero]
+    np.testing.assert_allclose(a, b, rtol=RTOL, atol=ATOL)
 
 
 def _compare_file(reference: Path, candidate: Path) -> list[str]:
@@ -32,7 +50,7 @@ def _compare_file(reference: Path, candidate: Path) -> list[str]:
             problems.append(f"{reference.name}:{key} shape {a.shape} != {b.shape}")
             continue
         try:
-            np.testing.assert_allclose(a, b, rtol=RTOL, atol=ATOL)
+            _assert_field_close(reference.name, key, a, b)
         except AssertionError as exc:
             problems.append(f"{reference.name}:{key}\n{exc}")
     return problems
@@ -52,7 +70,10 @@ def main(argv: list[str] | None = None) -> None:
         problems.extend(_compare_file(ref, cand))
     if problems:
         raise SystemExit("\n".join(problems))
-    print(f"matched {len(EXPECTED_MATS)} fixtures within rtol={RTOL} atol={ATOL}")
+    print(
+        f"matched {len(EXPECTED_MATS)} fixtures (rtol={RTOL}, atol={ATOL}; "
+        f"rotation errors up to {NEAR_ZERO_DEG:g} deg use atol={NEAR_ZERO_DEG_ATOL:g} deg)"
+    )
 
 
 if __name__ == "__main__":
