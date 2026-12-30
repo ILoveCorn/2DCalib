@@ -56,6 +56,10 @@ remaining `calib` solvers are later milestones.
 Real-data scripts that come later follow scope B: the YAML loaders are in
 place; `real_calibration` and `real_plane` are not.
 
+`scanO` uses the one-sided MATLAB `linspace` grid and half-up rounding. It can
+differ from Octave 8.4 by one profile point on rare samples, because Octave's
+`linspace` differs from MATLAB's in the last bits.
+
 ## Octave fixtures
 
 `tools/octave/export_fixtures.m` copies `fun/` into a temporary directory,

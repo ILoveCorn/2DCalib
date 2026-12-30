@@ -7,7 +7,7 @@ import pytest
 import yaml
 
 from handeye2d import io
-from handeye2d.io import _matlab_indices
+from handeye2d.io import _matlab_indices, _matlab_linspace
 
 
 def _capture(
@@ -32,28 +32,54 @@ def test_matlab_round_linspace_is_half_away_from_zero() -> None:
     np.testing.assert_array_equal(_matlab_indices(2, 2), [0, 1])
     # linspace(1, 4, 3) = 1, 2.5, 4. Half away from zero gives 3; np.round gives 2.
     np.testing.assert_array_equal(_matlab_indices(4, 3), [0, 2, 3])
-    # Octave round(linspace(1, 1828, 555)) selects 915 at sample 278.
+    # round(linspace(1, 1828, 555)) selects 915 at sample 278.
     # np.linspace lands just below 914.5 and the old half-up step selected 914.
     np.testing.assert_array_equal(_matlab_indices(1828, 555)[277], 914)
-    # Octave 8.4 round(linspace(1, length, count)) on the plane scans where a
-    # one-sided grid lands on x.5 and Octave lands one ulp below. Indices are
-    # 0-based. Values were recorded from Octave, not from this Python grid.
+    # One-sided round(linspace(1, length, count)) on the plane scans where that
+    # grid lands on x.5 and Octave 8.4 lands one ulp below. Indices are 0-based
+    # and are the half-up rounding of 1 + k * (length - 1) / (count - 1).
     # (length, count, sample, index)
     recorded = (
-        (1486, 1361, 408, 445),
-        (1581, 1361, 714, 829),
-        (1743, 1361, 340, 435),
-        (1491, 1361, 748, 819),
-        (1739, 1361, 340, 434),
-        (1567, 1361, 340, 391),
-        (1396, 1361, 408, 418),
-        (1709, 401, 50, 213),
-        (1709, 401, 150, 640),
-        (1861, 401, 210, 976),
-        (2091, 401, 180, 940),
+        (1486, 1361, 408, 446),
+        (1581, 1361, 714, 830),
+        (1743, 1361, 340, 436),
+        (1491, 1361, 748, 820),
+        (1739, 1361, 340, 435),
+        (1567, 1361, 340, 392),
+        (1396, 1361, 408, 419),
+        (1709, 401, 50, 214),
+        (1709, 401, 150, 641),
+        (1861, 401, 210, 977),
+        (2091, 401, 180, 941),
     )
     for length, count, sample, index in recorded:
         assert _matlab_indices(length, count)[sample] == index
+
+
+def test_linspace_matches_published_matlab_r2022b_output() -> None:
+    # Adam Danz, MathWorks, 29 Sep 2022, MATLAB R2022b:
+    # https://www.mathworks.com/matlabcentral/discussions/highlights/761145
+    # diff(diff(linspace(1, 9, 7))) printed
+    # 4.4409e-16, 0, -4.4409e-16, 8.8818e-16, -8.8818e-16
+    # and diff(linspace(1, 9, 7)) == the first interval printed 1 0 0 1 0 1.
+    # Octave 8.4 prints the opposite signs on the last three second differences
+    # and the equality mask 1 0 0 0 1 1.
+    grid = _matlab_linspace(1.0, 9.0, 7)
+    second = np.diff(grid, 2)
+    np.testing.assert_array_equal(
+        second,
+        [
+            4.440892098500626e-16,
+            0.0,
+            -4.440892098500626e-16,
+            8.881784197001252e-16,
+            -8.881784197001252e-16,
+        ],
+    )
+    intervals = np.diff(grid)
+    np.testing.assert_array_equal(
+        intervals == intervals[0], [True, False, False, True, False, True]
+    )
 
 
 def test_plane_loader_converts_units_and_fits_the_line(tmp_path: Path) -> None:
