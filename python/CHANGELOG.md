@@ -17,7 +17,10 @@ This version is not published to PyPI. The other baselines are not included.
   one shared Gauss-Helmert loop. Checked against the Octave plane fixtures and,
   for the joint solver, the ten saved real plane sessions.
 - `sim.sim_plane`. Its random stream is NumPy's, so it reproduces a seed of
-  this function and not the committed Octave fixture.
+  this function and not the committed Octave fixture. `sim_plane_stream.mat`
+  stores the Octave draws, and the test replays them.
+- Gauss-Helmert solvers raise `ValueError` when there are too few scans:
+  5 for the joint and decoupled models, 4 for the alternating model.
 
 ### Fixed
 

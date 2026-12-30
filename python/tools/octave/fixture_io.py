@@ -24,6 +24,7 @@ EXPECTED_MATS = (
     "sim_iros2015.mat",
     "sim_meas2023.mat",
     "sim_plane.mat",
+    "sim_plane_stream.mat",
     "sim_rcim2020.mat",
     "sim_rcim2022.mat",
     "sphere_meas2023.mat",

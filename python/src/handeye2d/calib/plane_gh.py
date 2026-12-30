@@ -156,6 +156,12 @@ def _solve(
     direction = np.asarray(vOn, dtype=float)
     count = int(measured_t.shape[0])
     _check_batch(count, measured_t, measured_R, point, direction)
+    # Each scan contributes two residuals. Alternating solves six unknowns;
+    # the joint and decoupled models solve nine. Below that count the normal
+    # equations are singular.
+    minimum = 4 if kind == "alternating" else 5
+    if count < minimum:
+        raise ValueError(f"{kind} plane calibration needs at least {minimum} scans, got {count}")
 
     nx = 6 if kind == "alternating" else 9
     point_hat = hat(point)
