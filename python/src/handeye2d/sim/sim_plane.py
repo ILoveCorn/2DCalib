@@ -26,6 +26,7 @@ import numpy as np
 
 from handeye2d.rotations import eul_to_rotm
 from handeye2d.sim._draw import draw
+from handeye2d.sim._grid import linspace
 from handeye2d.so3 import exp
 
 _POINTS_PER_SCAN = 20
@@ -191,8 +192,8 @@ def _sensor_orientations(
     m_beta: int,
 ) -> tuple[np.ndarray, np.ndarray]:
     beta, alpha = np.meshgrid(
-        np.linspace(-beta_max, beta_max, m_beta),
-        np.linspace(-alpha_max, alpha_max, m_alpha),
+        linspace(-beta_max, beta_max, m_beta),
+        linspace(-alpha_max, alpha_max, m_alpha),
         indexing="ij",
     )
     count = m_alpha * m_beta

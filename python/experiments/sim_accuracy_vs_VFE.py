@@ -30,7 +30,7 @@ from experiments._common import (
     add_common_arguments,
     median_iqr,
     parallel_map,
-    save_figure,
+    save_figures,
     trial_sequences,
     use_headless,
     write_outputs,
@@ -136,11 +136,7 @@ def main(argv: list[str] | None = None) -> dict:
         {"e_pos": e_pos, "e_rot": e_rot, "sigma": sigma, "sigma_deg": sigma_deg},
     )
     figure = vfe_figure(e_rot, e_pos)
-    save_figure(figure, args.out, stem)
-    if not args.no_show:
-        import matplotlib.pyplot as plt
-
-        plt.show()
+    save_figures(args.out, {stem: figure}, no_show=args.no_show)
     return {"e_pos": e_pos, "e_rot": e_rot, "sigma": sigma, "out": args.out}
 
 

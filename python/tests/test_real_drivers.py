@@ -9,14 +9,17 @@ reconstruction table is not in this repository, so it is not asserted.
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 import numpy as np
 import pytest
 from scipy.io import loadmat
 
+from experiments import real_calibration
 from experiments._real import (
     DIAMETER,
+    MEASURE_MAT,
     REFERENCE_MAT,
     load_calibration,
     matlab_cells,
@@ -64,6 +67,40 @@ def test_sorted_sessions_match_the_saved_mat(repo_root: Path, saved) -> None:
     assert all(name.startswith("oct_checkerboard_") for name in legacy)
     assert tuple(name.replace("oct_checkerboard", "oct_plane") for name in legacy) == planes
     np.testing.assert_allclose(raw["D"], DIAMETER)
+
+
+@pytest.mark.parametrize("sphere_dir_exists", [False, True], ids=["missing", "empty"])
+def test_calibration_requires_a_sphere_session(tmp_path: Path, sphere_dir_exists: bool) -> None:
+    plane_dir = tmp_path / "data" / "oct" / "plane"
+    plane_dir.mkdir(parents=True)
+    # Deliberately invalid input: the sphere check must run before reading data.
+    (plane_dir / "oct_plane_01.yaml").touch()
+    if sphere_dir_exists:
+        (plane_dir.parent / "sphere").mkdir()
+    out = tmp_path / "out"
+
+    with pytest.raises(FileNotFoundError, match="no sphere sessions under"):
+        real_calibration.main(["--root", str(tmp_path), "--out", str(out)])
+    assert not out.exists()
+
+
+def test_calibration_reuses_first_sphere_result(tmp_path: Path, repo_root: Path, saved) -> None:
+    for kind, names in (("plane", saved.plane_files[:2]), ("sphere", saved.sphere_files[:1])):
+        relative_dir = Path("data", "oct", kind)
+        directory = tmp_path / relative_dir
+        directory.mkdir(parents=True)
+        for name in names:
+            shutil.copyfile(repo_root / relative_dir / name, directory / name)
+    shutil.copyfile(repo_root / "data" / MEASURE_MAT, tmp_path / "data" / MEASURE_MAT)
+
+    result = calibrate(tmp_path)
+
+    assert result.sphere_files == saved.sphere_files[:1]
+    np.testing.assert_allclose(result.translation[:, 0, 3], saved.translation[:, 0, 3], atol=1e-8)
+    np.testing.assert_allclose(result.rotation[:, :, 0, 3], saved.rotation[:, :, 0, 3], atol=1e-8)
+    np.testing.assert_array_equal(result.translation[:, 1, 3], result.translation[:, 0, 3])
+    np.testing.assert_array_equal(result.rotation[:, :, 1, 3], result.rotation[:, :, 0, 3])
+    assert result.time[1, 3] == result.time[0, 3]
 
 
 def test_real_calibration_matches_the_saved_poses(driver, saved) -> None:

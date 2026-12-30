@@ -10,6 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from experiments import sim_accuracy_vs_image_noise as image
 from experiments import sim_accuracy_vs_initial_deviation as deviation
@@ -120,6 +121,48 @@ def test_initial_deviation_omits_iteration_columns(tmp_path: Path) -> None:
     assert "comp. time (ms)" in text
     assert (tmp_path / "sim_accuracy_vs_initial_deviation_histogram.png").is_file()
     assert np.isfinite(result["e_pos"]).all()
+
+
+@pytest.mark.parametrize("no_show", [False, True], ids=["interactive", "headless"])
+def test_deviation_figure_lifecycle(tmp_path: Path, monkeypatch, no_show: bool) -> None:
+    deviation.use_headless(True)
+    import matplotlib.pyplot as plt
+
+    baseline = set(plt.get_fignums())
+    figures = []
+    shown = []
+    stem = "sim_accuracy_vs_initial_deviation"
+    outputs = [
+        tmp_path / f"{stem}_{name}.{extension}"
+        for name in ("convergence", "boxplot", "histogram")
+        for extension in ("png", "pdf")
+    ]
+
+    def make_figures(*_args):
+        figures.extend(plt.figure() for _ in range(3))
+        return figures
+
+    def show(*, block):
+        assert block
+        assert len(figures) == 3
+        assert all(plt.fignum_exists(figure.number) for figure in figures)
+        assert all(path.stat().st_size > 0 for path in outputs)
+        shown.append(True)
+
+    monkeypatch.setattr(deviation, "parallel_map", lambda *_args: [])
+    monkeypatch.setattr(deviation, "deviation_figures", make_figures)
+    monkeypatch.setattr(plt, "show", show)
+    args = ["--n-test", "1", "--out", str(tmp_path)]
+    if no_show:
+        args.append("--no-show")
+    try:
+        deviation.main(args)
+        assert shown == ([] if no_show else [True])
+        assert all(path.stat().st_size > 0 for path in outputs)
+        assert set(plt.get_fignums()) == baseline
+    finally:
+        for figure in figures:
+            plt.close(figure)
 
 
 def test_image_noise_and_vfe_smoke(tmp_path: Path) -> None:

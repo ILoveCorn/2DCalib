@@ -29,7 +29,7 @@ from experiments._common import (
     add_common_arguments,
     median_iqr,
     parallel_map,
-    save_figure,
+    save_figures,
     trial_sequences,
     use_headless,
     write_outputs,
@@ -157,13 +157,11 @@ def main(argv: list[str] | None = None) -> dict:
     bar, boxes, histograms = deviation_figures(
         converged.mean(axis=0) * 100.0, e_pos, e_rot, labels, SIGMAT, SIGMA_RD
     )
-    save_figure(bar, args.out, stem + "_convergence")
-    save_figure(boxes, args.out, stem + "_boxplot")
-    save_figure(histograms, args.out, stem + "_histogram")
-    if not args.no_show:
-        import matplotlib.pyplot as plt
-
-        plt.show()
+    save_figures(
+        args.out,
+        {f"{stem}_convergence": bar, f"{stem}_boxplot": boxes, f"{stem}_histogram": histograms},
+        no_show=args.no_show,
+    )
     return {
         "e_pos": e_pos,
         "e_rot": e_rot,

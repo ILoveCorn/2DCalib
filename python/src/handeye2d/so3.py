@@ -14,8 +14,10 @@ coefficients, so a single rotation and a batch of one agree.
 from __future__ import annotations
 
 import numpy as np
+from scipy.spatial.transform import Rotation
 
 _SMALL_ANGLE = 1e-10
+_NEAR_HALF_TURN_COSINE = -0.999999
 
 
 def hat(vector: np.ndarray) -> np.ndarray:
@@ -54,13 +56,12 @@ def exp(rotvec: np.ndarray) -> np.ndarray:
 
 
 def log(rotation: np.ndarray) -> np.ndarray:
-    """Logarithm map using the clamped-``acos`` form of ``pageLogSO3``.
+    """Principal rotation vector of each matrix, with angle at most π.
 
-    ``rotation`` is ``(..., 3, 3)`` and the result is ``(..., 3)``. The
-    coefficient is ``θ / (2 sin θ)``, and ``1/2`` when ``θ < 1e-10``. This is
-    the same expression as the MATLAB code. Near angle ``π``, ``sin θ`` is
-    almost zero and the skew part of a half-turn vanishes, so the returned
-    vector can be enormous or zero. Callers here do not take logs of half-turns.
+    ``rotation`` is ``(..., 3, 3)`` and the result is ``(..., 3)``. Away from
+    half-turns this uses the MATLAB skew formula. Near π, recover the axis
+    with a quaternion conversion rather than dividing by a vanishing sine.
+    Either sign of the axis represents the same exact half-turn.
     """
     rotation = np.asarray(rotation, dtype=float)
     if rotation.shape[-2:] != (3, 3):
@@ -77,9 +78,13 @@ def log(rotation: np.ndarray) -> np.ndarray:
         axis=-1,
     )
     small = theta < _SMALL_ANGLE
-    theta_safe = np.where(small, 1.0, theta)
+    near_half_turn = cosine < _NEAR_HALF_TURN_COSINE
+    theta_safe = np.where(small | near_half_turn, 1.0, theta)
     coeff = np.where(small, 0.5, theta / (2.0 * np.sin(theta_safe)))
-    return coeff[..., None] * vee
+    rotvec = coeff[..., None] * vee
+    if np.any(near_half_turn):
+        rotvec[near_half_turn] = Rotation.from_matrix(rotation[near_half_turn]).as_rotvec()
+    return rotvec
 
 
 def jr(rotvec: np.ndarray) -> np.ndarray:
