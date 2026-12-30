@@ -35,6 +35,25 @@ def test_matlab_round_linspace_is_half_away_from_zero() -> None:
     # Octave round(linspace(1, 1828, 555)) selects 915 at sample 278.
     # np.linspace lands just below 914.5 and the old half-up step selected 914.
     np.testing.assert_array_equal(_matlab_indices(1828, 555)[277], 914)
+    # Octave 8.4 round(linspace(1, length, count)) on the plane scans where a
+    # one-sided grid lands on x.5 and Octave lands one ulp below. Indices are
+    # 0-based. Values were recorded from Octave, not from this Python grid.
+    # (length, count, sample, index)
+    recorded = (
+        (1486, 1361, 408, 445),
+        (1581, 1361, 714, 829),
+        (1743, 1361, 340, 435),
+        (1491, 1361, 748, 819),
+        (1739, 1361, 340, 434),
+        (1567, 1361, 340, 391),
+        (1396, 1361, 408, 418),
+        (1709, 401, 50, 213),
+        (1709, 401, 150, 640),
+        (1861, 401, 210, 976),
+        (2091, 401, 180, 940),
+    )
+    for length, count, sample, index in recorded:
+        assert _matlab_indices(length, count)[sample] == index
 
 
 def test_plane_loader_converts_units_and_fits_the_line(tmp_path: Path) -> None:
