@@ -6,6 +6,13 @@ fixtures use the same correction. A partial arc that stops at ``zMax`` changes
 the simulated point distribution and, once image noise is present, the
 calibration error.
 
+``fun/sim/simMEAS2023.m`` sets the centre height with ``sign(pcOy)``, the same
+expression as this port. On an odd ``mt``, MATLAB ``linspace`` puts that
+middle height at exactly 0, so the sign is 0. NumPy ``linspace`` can leave
+about ``1e-16``, and ``sign`` would then return ``±1``. The middle sample is
+set to 0 so the centre scan matches MATLAB. The shipped grid ``mt = 3``,
+``rS = 7.5`` already lands on 0 in NumPy.
+
 Random draws follow the MATLAB order: one ``randSO3`` sample, orientation
 noise, the two circle-center uniforms, image noise, then position noise.
 ``tH2Wn`` and ``pcOe`` are ``(m, mt, 3)``. ``RH2Wn`` is the hand orientation
@@ -77,6 +84,10 @@ def sim_meas2023(
 
     center_x = xMax / 2.0 + 0.25 * xMax * (2.0 * rng.random(n_position) - 1.0)
     center_y = np.linspace(-0.8 * radius, 0.8 * radius, n_position)
+    # MATLAB and Octave linspace land on exactly 0 at the middle of an odd
+    # grid. NumPy can leave a few ulps, and sign() then returns ±1.
+    if n_position % 2 == 1:
+        center_y[n_position // 2] = 0.0
     circle_radius = np.sqrt(radius**2 - center_y**2)
     center_z = circle_radius + (zMax - circle_radius) * rng.random(n_position)
     center_z = np.where(circle_radius >= zMax, circle_radius, center_z)

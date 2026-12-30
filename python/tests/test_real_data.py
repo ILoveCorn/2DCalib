@@ -1,18 +1,21 @@
 """L2 checks against the saved MATLAB real-calibration result.
 
 Method 1 is ``plane_jnt_gh`` on the ten plane sessions. MEAS2023 is the ten
-sphere sessions. ``plane_rcim2020`` is compared tightly, and ``plane_tro2016``
-loosely, on the same plane sessions. The measured slot is the fiducial
-registration in ``data/measure_260219_1144.mat``.
+sphere sessions. ``plane_rcim2020`` and ``plane_tro2016`` are compared on the
+same plane sessions. The measured slot is the fiducial registration in
+``data/measure_260219_1144.mat``.
 """
 
 from __future__ import annotations
 
+import importlib
+import inspect
 from pathlib import Path
 
 import numpy as np
 import pytest
 from scipy.io import loadmat
+from scipy.optimize import least_squares
 
 from handeye2d.calib import plane_jnt_gh, plane_rcim2020, plane_tro2016, sphere_meas2023
 from handeye2d.fitting import plane_fit
@@ -150,8 +153,10 @@ def test_plane_tro2016_matches_every_saved_plane_session(
 ) -> None:
     """Optimizer agreement on the ten saved sessions.
 
-    The largest gap on this result file is 0.033 mm and 0.0054 deg, on
-    ``oct_plane_250712_1941.yaml``. The bounds below sit just above that.
+    The rotation solve stops on MATLAB's function tolerance
+    ``1e-6 * (1 + |f|)``. On this result file the largest gap is below
+    ``1e-4`` mm and ``1e-4`` deg. The bounds are that check, not a fit to
+    the observed gap.
     """
     legacy = _cells(real_result["planeFiles"])
     names = [name.replace("oct_checkerboard", "oct_plane") for name in legacy]
@@ -166,8 +171,46 @@ def test_plane_tro2016_matches_every_saved_plane_session(
         saved_t = real_result["alltO2He"][:, index, 1]
         saved_R = real_result["allRO2He"][:, :, index, 1]
         position_error, angle_error = calibration_error(saved_t, saved_R, estimated_t, estimated_R)
-        assert float(position_error) <= 5e-2, name
-        assert float(angle_error) <= 1e-2, name
+        assert float(position_error) <= 1e-4, name
+        assert float(angle_error) <= 1e-4, name
+
+
+def test_tro2016_callback_and_fallback_agree(
+    real_result: dict[str, np.ndarray], repo_root: Path
+) -> None:
+    """The callback observer and the Jacobian observer return the same pose."""
+    tro = importlib.import_module("handeye2d.calib.plane_tro2016")
+    legacy = _cells(real_result["planeFiles"])
+    names = [name.replace("oct_checkerboard", "oct_plane") for name in legacy]
+    initial_t = real_result["alltO2He"][:, 0, 4]
+    initial_R = real_result["allRO2He"][:, :, 0, 4]
+    paths = [False]
+    if "callback" in inspect.signature(least_squares).parameters:
+        paths.append(True)
+    for name in names:
+        path = repo_root / "data" / "oct" / "plane" / name
+        translation, rotation, _position, direction, scan = load_plane_yaml(path)
+        poses = []
+        for use_callback in paths:
+            original = tro._least_squares
+
+            def replacement(fun, x0, use_callback=use_callback, original=original):
+                return original(fun, x0, callback=use_callback)
+
+            tro._least_squares = replacement
+            try:
+                estimated_t, estimated_R, _normal, _elapsed = tro.plane_tro2016(
+                    initial_t, initial_R, translation, rotation, direction, scan
+                )
+            finally:
+                tro._least_squares = original
+            poses.append((estimated_t, estimated_R))
+        if len(poses) == 2:
+            position_error, angle_error = calibration_error(
+                poses[0][0], poses[0][1], poses[1][0], poses[1][1]
+            )
+            assert float(position_error) <= 1e-10, name
+            assert float(angle_error) <= 1e-10, name
 
 
 def test_plane_sessions_load_and_fit(real_result: dict[str, np.ndarray], repo_root: Path) -> None:

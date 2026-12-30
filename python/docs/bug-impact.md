@@ -1,9 +1,11 @@
 # Effect of the two MATLAB bugs
 
 Python implements the corrected behavior. The MATLAB sources in `fun/` are
-unchanged. `tests/fixtures/bug_impact.mat` compares the original functions with
-the same two edits the Octave exporter applies before building the other
-fixtures. This note reports that file. Each noise setting uses 6 repetitions.
+unchanged. `tests/fixtures/bug_impact.mat` still stores the six-trial Octave
+sample used by `tests/test_bug_impact.py`, including the column-count check.
+The conclusions below come from a larger Python sample. NumPy's random stream
+is not Octave's, so these draws are not the fixture bits.
+
 Position error is millimeters and orientation error is degrees, both from
 `calibrationError` against the pose that generated the cloud.
 
@@ -18,21 +20,25 @@ ub(:,(1:(mt-1))+(mt-1)) = ...
 Every pose overwrites one block of `mt - 1` columns. The probe in the fixture
 counts nonzero columns: the original leaves `mt - 1` of them, and the patch
 `(1:(mt-1))+(mt-1)*(i-1)` fills all `m*(mt-1)` columns. Here `m = 9` and
-`mt = 3`, so that is 2 columns against 18.
+`mt = 3`, so that is 2 columns against 18. That column count is the direct
+check, and it does not depend on the noise sample.
 
 The bug is after `Rsa` is solved, so the orientation error is the same for
-both versions at every noise level (the two median columns below match to the
-printed digits). With no pose noise the position error is about 1e-7 mm either
-way. With noise, dropping the other poses changes the position error. At
-0.1 mm / 0.1° the patched median is smaller. At 1 mm / 1° this 6-draw sample
-goes the other way. Medians:
+both versions. A sample of 2000 draws, seed `20261230`, with 9 orientations,
+`mt = 3`, and `sigmaO = 0`, gives these median position errors:
 
-| Pose noise | Original position | Patched position | Orientation (both) |
-|---|---:|---:|---:|
-| 0 | 1.7e-7 | 1.4e-7 | 6.6e-6 |
-| 0.1 | 0.88 | 0.61 | 27 |
-| 0.5 | 2.75 | 2.71 | 88 |
-| 1 | 2.77 | 3.44 | 105 |
+| Pose noise | Original position | Patched position | Trials where the patch is smaller | Orientation (both) |
+|---|---:|---:|---:|---:|
+| 0 | 1.66e-7 | 1.49e-7 | 60.2% | 5.5e-6 |
+| 0.1 mm / 0.1° | 0.817 | 0.767 | 61.3% | 25.9 |
+| 0.5 mm / 0.5° | 2.44 | 2.26 | 60.2% | 73.5 |
+| 1 mm / 1° | 3.13 | 2.93 | 61.6% | 91.3 |
+
+At every noise level the patched median is smaller, by about 6–8% once pose
+noise is present. The patch is not smaller on every trial: it wins about 61%
+of the draws. The six-trial fixture reverses at 1 mm / 1° (patched median
+3.44 mm, original 2.77 mm). That reversal is sampling noise. It is not the
+result of the 2000-draw sample.
 
 `line_rcim2022` uses the patched columns. The committed `line_rcim2022.mat`
 fixture is that patched solver, and its noiseless draw does not show the bug.
@@ -50,14 +56,24 @@ The right edge of the sphere arc should use `xMax`. The defaults are
 `1.9999`, and every patched right edge reaches `4.9999`. The left edge stays
 `1e-4`.
 
-On 6 noisy draws (`sigmat = 0.2`, `sigmaO = 0.05`) the clipped arc moves the
-calibration much farther from the generating pose:
+The shipped experiment scripts call `simMEAS2023` with `sigmaO = 0`. On 400
+draws, seed `20261231`, with 36 orientations, `mt = 3`, `rS = 7.5`, and pose
+noise 0.1 mm / 0.1°, the original and patched median position errors at
+`sigmaO = 0` are the same, 0.0829 mm, and the largest paired difference is
+5.6e-14 mm. The Tang fix does not change those shipped experiments.
 
-| | Position median (min, max) | Orientation median (min, max) |
-|---|---|---|
-| Original (`zMax`) | 8.53 (7.81, 8.92) | 151 (119, 155) |
-| Patched (`xMax`) | 0.48 (0.25, 1.16) | 1.91 (0.86, 7.08) |
+The same sample with image noise does change. Median position error:
 
-`sim_meas2023` samples with `xMax`. Later Monte Carlo comparisons with the
-paper should expect the Xu and Tang numbers to move because of these two
-corrections. Those experiment scripts are not in this tree.
+| `sigmaO` (mm) | Original (mm) | Patched (mm) |
+|---:|---:|---:|
+| 0 | 0.0829 | 0.0829 |
+| 0.001 | 0.0850 | 0.0825 |
+| 0.005 | 0.236 | 0.0839 |
+| 0.01 | 0.794 | 0.0924 |
+| 0.05 | 8.26 | 0.443 |
+
+`sim_meas2023` samples with `xMax`. A later Monte Carlo of the Xu baseline
+should expect the position error to move, because the column fix changes the
+noisy line-direction estimate. A later Monte Carlo of the Tang baseline at
+the shipped `sigmaO = 0` should not move because of the arc fix. Those
+experiment scripts are not in this tree.

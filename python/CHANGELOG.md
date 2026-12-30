@@ -40,8 +40,13 @@ MATLAB sources are unchanged. See `docs/bug-impact.md`.
   `ub(:,(1:(mt-1))+(mt-1))`.
 - `sim_meas2023` clips the sample arc with `xMax`.
   `fun/sim/simMEAS2023.m:90` uses `zMax`.
-- `plane_tro2016` stops on the flat shoulder of the Euler-angle cost, where
-  `lsqnonlin` stops. SciPy's relative function tolerance would otherwise
-  continue into a lower, distant basin. SciPy builds that still accept
-  Python 3.10 have no `least_squares` callback, so that stop also runs from
-  the Jacobian evaluated at each accepted point.
+- `plane_tro2016` stops the rotation solve on MATLAB's function tolerance,
+  `1e-6 * (1 + |f|)`, where `f` is the previous sum of squares. The returned
+  pose can be an early stop and depends on the initial value. SciPy builds
+  without a `least_squares` callback apply the same test from the Jacobian
+  at each accepted point.
+- `plane_rcim2020` requires at least 9 scans. `plane_tro2016` requires at
+  least 3. Both plane iterators warn if they reach 500 iterations.
+- `sim_meas2023` sets the middle sphere height to 0 when `mt` is odd, matching
+  MATLAB `linspace`. NumPy can otherwise leave a few ulps, and `sign` then
+  flips the centre scan.

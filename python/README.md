@@ -58,7 +58,12 @@ and no replacement for the missing `*_debug` functions. The
 `evaluation/sim_*.m` experiment scripts are a later milestone. NumPy's random
 stream is not Octave's or MATLAB's, so a seed of `sim_*` does not reproduce a
 committed fixture. `plane_tro2016` calls `scipy.optimize.least_squares`
-(`method='trf'`, tolerances `1e-6`) in place of `lsqnonlin`.
+(`method='trf'`) in place of `lsqnonlin`, and stops the rotation solve when
+the change in the sum of squares is below MATLAB's function tolerance
+`1e-6 * (1 + |f|)`. That point can be an early stop rather than a minimum,
+and it depends on the initial value. SciPy 1.16 and later observe each step
+through the `least_squares` callback. Older SciPy applies the same test when
+the solver requests the Jacobian.
 
 Real-data scripts that come later follow scope B: the YAML loaders are in
 place; `real_calibration` and `real_plane` are not.
@@ -94,9 +99,11 @@ uses a 6 by 6 Euler grid: a 4 by 4 grid leaves only four shots per plane after
 Two bugs stay in `fun/` and are patched only on the temporary copy that builds
 these fixtures. Python implements the corrected behavior and does not keep
 the original one. The measured effect is in
-[`docs/bug-impact.md`](docs/bug-impact.md). Because of those corrections, a
-later Monte Carlo of the Xu and Tang baselines will not reproduce the paper's
-simulation tables.
+[`docs/bug-impact.md`](docs/bug-impact.md). The Xu column fix changes the
+noisy line-direction estimate, so a later Monte Carlo of that baseline will
+not reproduce the paper's simulation tables. The Tang arc fix does not change
+the shipped experiments, which use `sigmaO = 0`. With image noise, the same
+fix does change the sphere error.
 
 | Location | MATLAB | Corrected reference |
 |---|---|---|
@@ -108,11 +115,13 @@ by `tests/test_bug_impact.py`:
 
 - Unpatched `line_RCIM2022` leaves `mt - 1` nonzero columns in `ub`. The patch
   fills all `m*(mt - 1)` columns. Orientation error is unchanged, because the
-  bug is after `Rsa` is solved. With no pose noise both position errors are
-  ~1e-7 mm. At 0.1 mm / 0.1° the patched position error is smaller.
+  bug is after `Rsa` is solved. A 2000-draw sample in `docs/bug-impact.md`
+  finds a smaller patched median at every noise level tested, including
+  1 mm / 1°. The six fixture trials reverse at that level.
 - With the default `xMax = 5` and `zMax = 2`, every unpatched sample stops at
-  `x = zMax - 1e-4`. The patch reaches `xMax - 1e-4`. On the noisy sphere
-  trials the unpatched calibration error is several times larger.
+  `x = zMax - 1e-4`. The patch reaches `xMax - 1e-4`. At `sigmaO = 0` the
+  sphere calibration error is unchanged. With image noise the unpatched
+  error is larger.
 
 Also, relative to MATLAB: Octave's random stream is not MATLAB's; there is no
 GPU variant; `*_debug` solvers are not provided. `so3.exp`, `so3.log`,

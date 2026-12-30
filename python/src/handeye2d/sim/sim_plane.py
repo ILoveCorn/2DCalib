@@ -21,6 +21,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from handeye2d.rotations import eul_to_rotm
+from handeye2d.sim._draw import draw
 from handeye2d.so3 import exp
 
 _POINTS_PER_SCAN = 20
@@ -79,7 +80,7 @@ def sim_plane(
     )
     sensor_R = np.einsum("ij,mjk->mik", sensor_R0, eul_to_rotm(euler, "ZYX"))
     clean_R = sensor_R @ hand_R.T
-    orientation_noise = orientation_chol @ _normal(rng, (3, count))
+    orientation_noise = orientation_chol @ draw(rng, (3, count))
     noisy_R = clean_R @ exp(orientation_noise.T)
 
     image_x = np.empty(count)
@@ -92,20 +93,20 @@ def sim_plane(
         left, right = _segment_limits(image_x[index], image_z[index], slope, xMax, zMax)
         sample_x = np.linspace(left, right, _POINTS_PER_SCAN)
         sample_z = image_z[index] + slope * (sample_x - image_x[index])
-        draw = _normal(rng, (2, _POINTS_PER_SCAN, _NOISE_REPEATS))
-        noise = np.einsum("ij,j...->i...", image_chol, draw).mean(axis=2)
+        noise_draw = draw(rng, (2, _POINTS_PER_SCAN, _NOISE_REPEATS))
+        noise = np.einsum("ij,j...->i...", image_chol, noise_draw).mean(axis=2)
         scan[index, :, 0] = sample_x + noise[0]
         scan[index, :, 2] = sample_z + noise[1]
 
     observed_t, observed_v = _fit_profiles(scan)
-    line_uv = _normal(rng, (2, count), kind="uniform")
+    line_uv = draw(rng, (2, count), kind="uniform")
     line_plane = np.zeros((3, count))
     line_plane[:2] = (float(lP) / 2.0) * (2.0 * line_uv - 1.0)
     world = (plane_R @ line_plane).T + center
     image_point = np.column_stack((image_x, np.zeros(count), image_z))
     mapped = image_point @ hand_R.T + hand_t
     clean_t = world - np.einsum("mij,mj->mi", clean_R, mapped)
-    position_noise = (position_chol @ _normal(rng, (3, count))).T
+    position_noise = (position_chol @ draw(rng, (3, count))).T
     return PlaneSimulation(
         tH2Wn=clean_t + position_noise,
         RH2Wn=noisy_R,
@@ -175,10 +176,3 @@ def _fit_profiles(scan: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         theta = np.arctan(slope)
         direction[index] = (np.cos(theta), 0.0, np.sin(theta))
     return position, direction
-
-
-def _normal(rng: np.random.Generator, shape: tuple[int, ...], kind: str = "normal") -> np.ndarray:
-    """MATLAB column-major ``randn`` / ``rand`` of the requested shape."""
-    count = int(np.prod(shape))
-    draw = rng.normal(size=count) if kind == "normal" else rng.random(size=count)
-    return draw.reshape(shape, order="F")

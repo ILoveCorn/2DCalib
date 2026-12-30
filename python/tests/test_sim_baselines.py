@@ -168,6 +168,32 @@ def test_simulators_are_reproducible_and_recover_the_pose() -> None:
     _close_to_truth(truth_t, truth_R, sphere_t, sphere_R, 1e-3, 1e-3)
 
 
+def test_odd_sphere_grid_keeps_the_centre_height_at_zero() -> None:
+    """NumPy linspace can miss 0; MATLAB linspace does not. ``sign`` must see 0."""
+    radius = 9.0
+    count = 7
+    drawn_y = np.linspace(-0.8 * radius, 0.8 * radius, count)
+    assert drawn_y[count // 2] != 0.0
+    simulation = sim_meas2023(
+        np.array([0.0, 0.0, 40.0]),
+        radius,
+        5.0,
+        2.0,
+        np.array([12.0, -7.0, 30.0]),
+        np.eye(3),
+        1e-18 * np.eye(3),
+        1e-18 * np.eye(3),
+        0.0,
+        0.2,
+        0.2,
+        2,
+        2,
+        count,
+        np.random.default_rng(0),
+    )
+    np.testing.assert_allclose(simulation.pcOe[:, count // 2, 1], 0.0, atol=0.0)
+
+
 def test_meas2023_arc_uses_the_lateral_field_of_view() -> None:
     left, right = sample_limits(center_x=2.5, radius=7.5, x_max=5.0)
     np.testing.assert_allclose(left, 1e-4)

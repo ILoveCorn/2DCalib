@@ -2,9 +2,8 @@
 
 ``tH2Wn`` and ``pOn`` are ``(m, mt, 3)`` and ``RH2Wn`` is ``(m, 3, 3)``, the
 batch-first form of the MATLAB ``(3, mt, m)`` arrays. ``m`` is the number of
-orientations and ``mt`` is the number of positions on the line. Both ``m`` and
-``mt`` must be at least 3 and 2 respectively; the orientation block needs
-``mt >= 3``.
+orientations and ``mt`` is the number of positions on the line. The solver
+requires ``m >= 2`` and ``mt >= 3``.
 
 The MATLAB source at ``fun/calib/line_RCIM2022.m:58`` writes every pose into
 the same columns, ``ub(:,(1:(mt-1))+(mt-1))``. This port writes pose ``i``

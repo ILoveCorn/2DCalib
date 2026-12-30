@@ -18,6 +18,7 @@ import numpy as np
 
 from handeye2d.rotations import eul_to_rotm
 from handeye2d.sim._draw import draw
+from handeye2d.sim.sim_plane import _plane_frame, _segment_limits
 from handeye2d.so3 import exp
 
 _POINTS_PER_SCAN = 20
@@ -100,37 +101,3 @@ def _isotropic(std: float, size: int, divisor: float) -> np.ndarray:
     if std == 0.0:
         return np.zeros((size, size))
     return (std / np.sqrt(divisor)) * np.eye(size)
-
-
-def _plane_frame(
-    normal: np.ndarray,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    if normal[0] == 0.0 and normal[1] == 0.0:
-        axis_x = np.array([1.0, 0.0, 0.0])
-    else:
-        axis_x = np.array([-normal[1], normal[0], 0.0])
-        axis_x = axis_x / np.linalg.norm(axis_x)
-    axis_y = np.cross(normal, axis_x)
-    plane_R = np.column_stack((axis_x, axis_y, normal))
-    sensor_r0 = np.column_stack((-axis_x, axis_y, -normal))
-    return axis_x, axis_y, plane_R, sensor_r0
-
-
-def _segment_limits(
-    x0: float, z0: float, slope: float, x_max: float, z_max: float
-) -> tuple[float, float]:
-    z_left = z0 - slope * x0
-    if z_left < 0.0:
-        x_left = x0 - z0 / slope
-    elif z_left > z_max:
-        x_left = x0 + (z_max - z0) / slope
-    else:
-        x_left = 0.0
-    z_right = z0 + slope * (x_max - x0)
-    if z_right < 0.0:
-        x_right = x0 - z0 / slope
-    elif z_right > z_max:
-        x_right = x0 + (z_max - z0) / slope
-    else:
-        x_right = x_max
-    return x_left, x_right
