@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "files": {
+    "bug_impact.mat": {
+      "sha256": "1d515e2565e7abfad7a26e3ee8f6599065811cbeaf25ae176d7a8bd37ac222a3",
+      "bytes": 2682
+    },
+    "line_rcim2022.mat": {
+      "sha256": "7c482be3cd13e7d480116fa53ce4be83045f390057063fc0133b6c5cd196e21e",
+      "bytes": 2671
+    },
+    "plane_alt_gh.mat": {
+      "sha256": "47c8e87c412984fdaab98ea63bbdc4f9562fea69949c0f1a6b25dbfb2df241c9",
+      "bytes": 5619
+    },
+    "plane_iros2015.mat": {
+      "sha256": "8bdbcee6e7e8a117f7af63d0a0443468b6985dac3e4e661fbb082a13640287a6",
+      "bytes": 3619
+    },
+    "plane_jnt_gh.mat": {
+      "sha256": "17a164a0a45a898a18e0c16e6e899ffccb74ce5aa5833515fa808b50e5f4905a",
+      "bytes": 5909
+    },
+    "plane_jnt_gh_decoupled.mat": {
+      "sha256": "c00b5a47b008b4db3e7aa952c8de66d99534bac4e9dfabba8ea3d3c084ce4b29",
+      "bytes": 5899
+    },
+    "plane_rcim2020.mat": {
+      "sha256": "0be77ddbdd0d660c6a81db62fc33f98af69f3006606b87c3d876e335af9c3064",
+      "bytes": 3460
+    },
+    "shim_reference.mat": {
+      "sha256": "6fcc536852ba0b5762ef040fa2ab2009cbb126ec9792d1acab6398f87ce53b01",
+      "bytes": 5665
+    },
+    "sim_iros2015.mat": {
+      "sha256": "3111697b6b3a9b597d87fa4a44f59d24af995186cfe23e46643720f9e75eeb00",
+      "bytes": 3638
+    },
+    "sim_meas2023.mat": {
+      "sha256": "166e043436eb8f50849fb1331e95a4e492b8588c8106cb97139fbb2c51c29eab",
+      "bytes": 2569
+    },
+    "sim_plane.mat": {
+      "sha256": "2270f99e3f818cdef5ade220e75f6059a34b5e069a7ab91ce03e2936a2ef67ac",
+      "bytes": 7323
+    },
+    "sim_plane_stream.mat": {
+      "sha256": "5655027ef7f29bb57a134bce7279debb35f4ff0f2f019ac6027cdd819b22fc1e",
+      "bytes": 33994
+    },
+    "sim_rcim2020.mat": {
+      "sha256": "ac3f673d043cf9dd6ad10ba82ff17227ba5c8f89991370d09e0ede1ab9262ec1",
+      "bytes": 2019
+    },
+    "sim_rcim2022.mat": {
+      "sha256": "5bcbd01f9744cb14338b384b775dda9b285bc0bdf8b6d8c118f881eb66ae8740",
+      "bytes": 3061
+    },
+    "sphere_meas2023.mat": {
+      "sha256": "d9220c2b2e5386163de37075e05cff97cce65902852ae25506a0687c9e7792c5",
+      "bytes": 2249
+    }
+  }
+}
