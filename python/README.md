@@ -97,9 +97,13 @@ the original one.
 by `tests/test_bug_impact.py`:
 
 - Unpatched `line_RCIM2022` leaves `mt - 1` nonzero columns in `ub`. The patch
-  fills all `m*(mt - 1)` columns. Orientation error is unchanged, because the
-  bug is after `Rsa` is solved. With no pose noise both position errors are
-  ~1e-7 mm. At 0.1 mm / 0.1° the patched position error is smaller.
+  fills all `m*(mt - 1)` columns. That column count is the check that the bug
+  is present. Orientation error is unchanged, because the bug is after `Rsa`
+  is solved. The same file stores six trials. With no pose noise both median
+  position errors are about 1e-7 mm. At 0.1 mm / 0.1° those six trials have
+  patched median 0.615 mm and original median 0.881 mm. At 1 mm / 1° the six
+  trials reverse: patched median 3.44 mm, original median 2.77 mm. Six trials
+  do not show that the patch lowers the position error in general.
 - With the default `xMax = 5` and `zMax = 2`, every unpatched sample stops at
   `x = zMax - 1e-4`. The patch reaches `xMax - 1e-4`. On the noisy sphere
   trials the unpatched calibration error is several times larger.
@@ -115,8 +119,9 @@ stricter cutoff and, below it, return the identity.
 | Test module | What it checks |
 |---|---|
 | `test_fixture_integrity.py` | manifest hashes, no shim `.m` files, patch text still matches `fun/`, shapes, noiseless recovery |
-| `test_shim_scipy.py` | Euler, axis-angle, quaternion, and `rotm2eul` against SciPy; page products against NumPy / `scipy.linalg.solve` |
-| `test_bug_impact.py` | column counts, arc limits, and the error change in `bug_impact.mat` |
+<<<<<<< HEAD
+| `test_shim_scipy.py` | Euler, including `ZYZ` and gimbal lock, axis-angle, quaternion, and `rotm2eul` against SciPy; page products against NumPy / `scipy.linalg.solve` |
+| `test_bug_impact.py` | column counts, arc limits, and the six stored bug-impact trials |
 | `test_so3.py`, `test_rotations.py` | Rodrigues, Jacobians, and the shim rotation cases |
 | `test_fitting.py`, `test_metrics.py` | circle and plane fits; `calibration_error` against every fixture that stored it |
 | `test_io.py` | units, MATLAB `round(linspace)`, MEAS grouping, no LiDAR branch |
