@@ -12,6 +12,7 @@ The design-matrix rows are ordered measurement-fast, plane-slow, matching
 from __future__ import annotations
 
 import time
+import warnings
 
 import numpy as np
 
@@ -60,7 +61,14 @@ def plane_iros2015(
         if iteration > 1:
             angle = float(rotm_to_angle(rotation.T @ previous_R))
             step = float(np.hypot(np.linalg.norm(translation - previous_t), abs(angle)))
-            if step < tol or iteration > 500:
+            if step < tol:
+                break
+            if iteration > 500:
+                warnings.warn(
+                    "plane_iros2015 reached 500 iterations before the step tolerance",
+                    RuntimeWarning,
+                    stacklevel=2,
+                )
                 break
         iteration += 1
     return translation, rotation, normal, elapsed

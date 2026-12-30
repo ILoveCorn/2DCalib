@@ -6,8 +6,10 @@ methods are Xu, Proposed, Kang, Sharifzadeh, Carlson, and Tang. Plane-fit
 clouds are drawn with ``sim_plane_batch``. Trials run in a process pool;
 each trial has its own ``SeedSequence``.
 
-Xu (``line_RCIM2022.m:58``) and Tang (``simMEAS2023.m:90``) use the Python
-corrections, so their medians are not the paper's.
+Xu (``line_RCIM2022.m:58``) uses the Python correction, so its position
+medians are not the paper's. Tang uses the arc correction as well. This
+script sets ``sigmaO = 0``, so that correction changes Tang only at
+round-off.
 """
 
 from __future__ import annotations

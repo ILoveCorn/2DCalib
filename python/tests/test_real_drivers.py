@@ -94,8 +94,8 @@ def test_real_calibration_matches_the_saved_poses(driver, saved) -> None:
             driver.translation[:, index, 1],
             driver.rotation[:, :, index, 1],
         )
-        assert float(position) <= 5e-2
-        assert float(angle) <= 1e-2
+        assert float(position) <= 1e-4
+        assert float(angle) <= 1e-4
         np.testing.assert_allclose(
             driver.translation[:, index, 3], saved.translation[:, index, 3], atol=1e-8
         )

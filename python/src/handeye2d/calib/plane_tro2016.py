@@ -2,24 +2,25 @@
 
 Two unconstrained nonlinear least-squares problems: Euler angles of the
 hand-eye rotation, then the translation. ``scipy.optimize.least_squares``
-with ``method='trf'`` stands in for ``lsqnonlin``. Tolerances are the MATLAB
-defaults (``1e-6``), which are looser than SciPy's defaults. Octave has no
-equivalent, so this solver is checked against the saved real-calibration
-result and against noiseless recovery, not against an Octave fixture.
+with ``method='trf'`` stands in for ``lsqnonlin``. Octave has no equivalent,
+so this solver is checked against the saved real-calibration result and
+against noiseless recovery, not against an Octave fixture.
 
-On one real session the rotation cost has a flat shoulder. SciPy's relative
-function tolerance walks off that shoulder into a lower but distant basin
-(about 11 degrees from the saved pose). ``lsqnonlin`` stays on the shoulder,
-and that pose is the one that matches the measured hand-eye. The rotation
-solve therefore returns the last Gauss-Newton iterate at which the
-first-order optimality ``||J^T F||_∞`` was still decreasing, once that
-measure has fallen below ``5e-4``. SciPy 1.16 and later report those iterates
-through ``least_squares(..., callback=)``. SciPy 1.15, which is what Python
-3.10 can install, has no callback argument, so the same check runs from the
-Jacobian that the solver requests at each accepted point.
+``lsqnonlin`` uses the default trust-region-reflective tolerances. Its
+function tolerance stops when the change in the sum of squares is smaller
+than ``1e-6 * (1 + |f|)``, where ``f`` is the previous sum of squares. That
+test is absolute once ``f`` is below 1, so a flat stretch of the rotation
+cost can stop the solve before a minimum. The returned pose then depends on
+the initial value. SciPy's own function tolerance is relative to the current
+cost and would keep going. The rotation solve therefore applies the MATLAB
+test after each accepted step. SciPy 1.16 and later report those steps
+through ``least_squares(..., callback=)``. Older SciPy has no callback, so
+the same test runs when the solver asks for the Jacobian at an accepted
+point. Both paths use the same forward-difference Jacobian.
 
 ``rotm2eul`` / ``eul2rotm`` use the default ``ZYX`` sequence. ``scanO`` is
-``(m, n_points, 3)``. ``vOn`` is ``(m, 3)``.
+``(m, n_points, 3)``. ``vOn`` is ``(m, 3)``. At least three scans are
+required: the rotation residual has one entry per scan and three unknowns.
 """
 
 from __future__ import annotations
@@ -29,15 +30,10 @@ import time
 
 import numpy as np
 from scipy.optimize import least_squares
-from scipy.optimize._numdiff import approx_derivative
 
 from handeye2d.rotations import eul_to_rotm, rotm_to_eul
 
 _TOL = 1e-6
-# First-order optimality below this, an increase means the Euler step is
-# leaving the shoulder where lsqnonlin stops. 5e-4 sits above that shoulder
-# on the saved sessions and below the harmless increases seen earlier.
-_SHOULDER = 5e-4
 
 
 def plane_tro2016(
@@ -66,7 +62,7 @@ def plane_tro2016(
         normal = _direction_normal(world, anchor)
         return world @ normal
 
-    euler = _least_squares_on_shoulder(cost_rotation, euler0)
+    euler = _least_squares(cost_rotation, euler0)
     rotation = eul_to_rotm(euler, "ZYX")
     normal = _direction_normal(np.einsum("mij,mj->mi", measured_R, direction @ rotation.T), anchor)
 
@@ -89,74 +85,84 @@ def plane_tro2016(
     return np.asarray(translation_fit.x, dtype=float).reshape(3), rotation, normal, elapsed
 
 
-class _ShoulderStop(Exception):
-    """The next accepted point left the shoulder. SciPy 1.15 cannot use ``callback``."""
+class _FunctionStop(Exception):
+    """The accepted step met MATLAB's function tolerance."""
 
 
-def _least_squares_on_shoulder(fun, x0: np.ndarray) -> np.ndarray:
-    """Trust-region least squares that stays on the ``lsqnonlin`` shoulder."""
+def _least_squares(fun, x0: np.ndarray, *, callback: bool | None = None) -> np.ndarray:
+    """Trust-region least squares stopped by the MATLAB function tolerance.
+
+    ``callback`` selects the observer. ``None`` uses ``least_squares``'s
+    callback when that argument exists, and the Jacobian observer otherwise.
+    """
     start = np.asarray(x0, dtype=float).reshape(-1).copy()
-    state = {"x": start, "opt": _optimality(fun, start)}
+    state = {"x": start.copy(), "cost": _sum_squares(fun, start), "started": False}
+    use_callback = (
+        "callback" in inspect.signature(least_squares).parameters if callback is None else callback
+    )
 
-    def remember(point: np.ndarray) -> None:
-        flat = np.asarray(point, dtype=float).reshape(-1).copy()
-        opt = _optimality(fun, flat)
-        if opt > state["opt"] and state["opt"] < _SHOULDER:
-            raise _ShoulderStop
-        state["x"] = flat
-        state["opt"] = opt
-
-    if "callback" in inspect.signature(least_squares).parameters:
-
-        def callback(*, intermediate_result) -> None:
-            try:
-                remember(intermediate_result.x)
-            except _ShoulderStop:
-                raise StopIteration from None
-
-        least_squares(
-            fun,
-            start,
-            method="trf",
-            ftol=_TOL,
-            xtol=_TOL,
-            gtol=_TOL,
-            max_nfev=100 * start.size,
-            callback=callback,
-        )
-        return state["x"]
+    def consider(point: np.ndarray) -> None:
+        flat = np.asarray(point, dtype=float).reshape(-1)
+        if state["started"] and np.array_equal(flat, state["x"]):
+            return
+        cost = _sum_squares(fun, flat)
+        if state["started"] and abs(state["cost"] - cost) < _TOL * (1.0 + abs(state["cost"])):
+            state["x"] = flat.copy()
+            state["cost"] = cost
+            raise _FunctionStop
+        state["x"] = flat.copy()
+        state["cost"] = cost
+        state["started"] = True
 
     def jacobian(point: np.ndarray) -> np.ndarray:
-        remember(point)
-        return approx_derivative(fun, np.asarray(point, dtype=float), method="2-point")
+        if not use_callback:
+            consider(point)
+        return _forward_jacobian(fun, point)
+
+    options = dict(
+        jac=jacobian,
+        method="trf",
+        ftol=_TOL,
+        xtol=_TOL,
+        gtol=_TOL,
+        max_nfev=100 * start.size,
+    )
+    if use_callback:
+        consider(start)
+
+        def on_step(*, intermediate_result) -> None:
+            try:
+                consider(intermediate_result.x)
+            except _FunctionStop:
+                raise StopIteration from None
+
+        least_squares(fun, start, callback=on_step, **options)
+        return state["x"]
 
     try:
-        least_squares(
-            fun,
-            start,
-            jac=jacobian,
-            method="trf",
-            ftol=_TOL,
-            xtol=_TOL,
-            gtol=_TOL,
-            max_nfev=100 * start.size,
-        )
-    except _ShoulderStop:
+        least_squares(fun, start, **options)
+    except _FunctionStop:
         return state["x"]
     return state["x"]
 
 
-def _optimality(fun, point: np.ndarray) -> float:
-    """``||J^T F||_∞`` with MATLAB's forward-difference step."""
+def _sum_squares(fun, point: np.ndarray) -> float:
     residual = np.asarray(fun(point), dtype=float).reshape(-1)
-    jacobian = np.empty((residual.size, point.size))
+    return float(residual @ residual)
+
+
+def _forward_jacobian(fun, point: np.ndarray) -> np.ndarray:
+    """Forward differences with MATLAB's step ``sqrt(eps) * max(|x_j|, 1)``."""
+    flat = np.asarray(point, dtype=float).reshape(-1)
+    residual = np.asarray(fun(flat), dtype=float).reshape(-1)
+    jacobian = np.empty((residual.size, flat.size))
     relative = np.sqrt(np.finfo(float).eps)
-    for index in range(point.size):
-        step = relative * max(abs(float(point[index])), 1.0)
-        bumped = point.copy()
+    for index in range(flat.size):
+        step = relative * max(abs(float(flat[index])), 1.0)
+        bumped = flat.copy()
         bumped[index] += step
         jacobian[:, index] = (np.asarray(fun(bumped), dtype=float).reshape(-1) - residual) / step
-    return float(np.linalg.norm(jacobian.T @ residual, ord=np.inf))
+    return jacobian
 
 
 def _direction_normal(world_direction: np.ndarray, anchor: np.ndarray | None = None) -> np.ndarray:
@@ -182,6 +188,8 @@ def _check(
     if measured_t.ndim != 2 or measured_t.shape[1] != 3:
         raise ValueError(f"tH2Wn expected (m, 3), got {measured_t.shape}")
     count = measured_t.shape[0]
+    if count < 3:
+        raise ValueError(f"plane_tro2016 needs at least 3 scans, got {count}")
     if measured_R.shape != (count, 3, 3):
         raise ValueError(f"RH2Wn expected {(count, 3, 3)}, got {measured_R.shape}")
     if direction.shape != (count, 3):

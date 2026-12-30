@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from fixture_io import load_fixture, scalar
-from handeye2d.calib import line_rcim2022, plane_iros2015, plane_rcim2020
+from handeye2d.calib import line_rcim2022, plane_iros2015, plane_rcim2020, plane_tro2016
 from handeye2d.calib.line_rcim2022 import _direction_samples
 from handeye2d.metrics import calibration_error
 from layout import rotations, vectors
@@ -50,6 +50,20 @@ def test_line_rcim2022_matches_the_patched_octave_fixture(fixtures_dir: Path) ->
         vectors(data["tH2Wn"]), rotations(data["RH2Wn"]), vectors(data["pOn"])
     )
     _assert_pose(data, translation, rotation)
+
+
+def test_short_sessions_raise() -> None:
+    translation = np.zeros((2, 3))
+    rotation = np.broadcast_to(np.eye(3), (2, 3, 3)).copy()
+    direction = np.tile(np.array([1.0, 0.0, 0.0]), (2, 1))
+    scan = np.zeros((2, 4, 3))
+    with pytest.raises(ValueError, match="at least 3 scans"):
+        plane_tro2016(np.zeros(3), np.eye(3), translation, rotation, direction, scan)
+    short_t = np.zeros((8, 3))
+    short_R = np.broadcast_to(np.eye(3), (8, 3, 3)).copy()
+    short_p = np.zeros((8, 3))
+    with pytest.raises(ValueError, match="at least 9 scans"):
+        plane_rcim2020(np.zeros(3), np.eye(3), short_t, short_R, short_p, 1e-6)
 
 
 def test_every_pose_keeps_its_own_direction_columns() -> None:

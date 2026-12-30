@@ -62,6 +62,22 @@ def test_rotm_to_eul_matches_the_shim(fixtures_dir: Path) -> None:
         np.testing.assert_allclose(_angle_delta(euler, reference), 0.0, atol=1e-8)
 
 
+def test_euler_gimbal_band_follows_the_documented_threshold() -> None:
+    # cy = cos(pitch) is about 1e-4: inside a 1e-2 cutoff, outside the 1e-8 cutoff.
+    pitch = np.pi / 2.0 - 1e-4
+    angles = np.array([0.4, pitch, -0.2])
+    rotation = rotations.eul_to_rotm(angles, "ZYX")
+    recovered = rotations.rotm_to_eul(rotation, "ZYX")
+    np.testing.assert_allclose(_angle_delta(recovered, angles), 0.0, atol=1e-8)
+    assert abs(recovered[2]) > 0.1
+
+    locked = rotations.eul_to_rotm(np.array([0.4, np.pi / 2.0, -0.2]), "ZYX")
+    locked_angles = rotations.rotm_to_eul(locked, "ZYX")
+    np.testing.assert_allclose(locked_angles[2], 0.0, atol=1e-12)
+    rebuilt = rotations.eul_to_rotm(locked_angles, "ZYX")
+    np.testing.assert_allclose(rebuilt, locked, atol=1e-8)
+
+
 def test_quaternion_is_scalar_first_and_normalized(fixtures_dir: Path) -> None:
     data = load_fixture(fixtures_dir / "shim_reference.mat")
     quat = np.asarray(data["quat_wxyz"], float)

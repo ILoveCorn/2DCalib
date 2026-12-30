@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from fixture_io import load_fixture
 from handeye2d.fitting import circle_fit, plane_fit
@@ -39,6 +40,23 @@ def test_plane_fit_recovers_z_equals_constant() -> None:
     np.testing.assert_allclose(normal, [0.0, 0.0, 1.0], atol=1e-12)
     np.testing.assert_allclose(distance, height, atol=1e-12)
     np.testing.assert_allclose(residual, 0.0, atol=1e-12)
+
+
+def test_plane_fit_residual_is_the_mean_absolute_distance() -> None:
+    # Four points that are not coplanar, so the residual is nonzero.
+    scan = np.array([[[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 2.0, 0.0], [2.0, 2.0, 0.8]]])
+    normal, distance, residual = plane_fit(
+        np.zeros(3),
+        np.eye(3),
+        np.zeros((1, 3)),
+        np.eye(3)[None, :, :],
+        scan,
+    )
+    offsets = scan.reshape(-1, 3) @ normal - distance
+    expected = float(np.mean(np.abs(offsets)))
+    assert expected > 0.05
+    assert residual == pytest.approx(expected, abs=1e-12)
+    assert residual != pytest.approx(float(np.sum(np.square(offsets))), abs=1e-6)
 
 
 def test_plane_fit_matches_the_sim_plane_fixture(fixtures_dir: Path) -> None:
