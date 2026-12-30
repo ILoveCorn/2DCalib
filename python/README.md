@@ -119,14 +119,13 @@ stricter cutoff and, below it, return the identity.
 | Test module | What it checks |
 |---|---|
 | `test_fixture_integrity.py` | manifest hashes, no shim `.m` files, patch text still matches `fun/`, shapes, noiseless recovery |
-<<<<<<< HEAD
 | `test_shim_scipy.py` | Euler, including `ZYZ` and gimbal lock, axis-angle, quaternion, and `rotm2eul` against SciPy; page products against NumPy / `scipy.linalg.solve` |
 | `test_bug_impact.py` | column counts, arc limits, and the six stored bug-impact trials |
 | `test_so3.py`, `test_rotations.py` | Rodrigues, Jacobians, and the shim rotation cases |
 | `test_fitting.py`, `test_metrics.py` | circle and plane fits; `calibration_error` against every fixture that stored it |
-| `test_io.py` | units, MATLAB `round(linspace)`, MEAS grouping, no LiDAR branch |
+| `test_io.py` | units, MATLAB `round(linspace)`, original-profile `pOn`/`vOn`, MEAS grouping, no LiDAR branch |
 | `test_sphere_meas2023.py` | closed form against `sphere_meas2023.mat` and a known pose |
-| `test_real_data.py` | ten MEAS2023 sessions against `result/real_calibration_260219_1146.mat`; measured slot against `data/measure_260219_1144.mat`; plane sessions load and fit |
+| `test_real_data.py` | ten MEAS2023 sessions against `result/real_calibration_260219_1146.mat`; measured slot against `data/measure_260219_1144.mat`; plane `pOn`, `vOn`, and `scanO` against the raw profiles |
 
 ## License
 

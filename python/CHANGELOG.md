@@ -12,6 +12,8 @@ the calibration algorithms.
   fixture check on demand, weekly, and on pull requests that touch the fixtures.
 - Octave reference fixtures under `tests/fixtures/`, including `bug_impact.mat`.
 - `so3`, `rotations`, `fitting`, `metrics`, and the OCT YAML readers.
+  `load_plane_yaml` fits `pOn` and `vOn` on the original profile and resamples
+  `scanO` with MATLAB `linspace` rounding.
 - `calib.sphere_meas2023`, checked against the Octave sphere fixture and the
   ten saved real sphere sessions. The other calibration routines are not in
   this version.

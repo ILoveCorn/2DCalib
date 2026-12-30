@@ -12,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import yaml
 from scipy.io import loadmat
 
 from handeye2d.calib import sphere_meas2023
@@ -22,6 +23,25 @@ _RESULT = "real_calibration_260219_1146.mat"
 _MEASURE = "measure_260219_1144.mat"
 _DIAMETER = 14.9981
 _MT = 3
+
+
+def _raw_profiles(path: Path) -> list[np.ndarray]:
+    loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+    document = yaml.load(path.read_text(encoding="utf-8"), Loader=loader)
+    profiles = []
+    for capture in document["captures"]:
+        x = np.asarray(capture["points"]["x"], dtype=float).reshape(-1)
+        z = np.asarray(capture["points"]["z"], dtype=float).reshape(-1)
+        profiles.append(np.column_stack((x, np.zeros(x.shape), z)))
+    return profiles
+
+
+def _matlab_round_indices(length: int, count: int) -> np.ndarray:
+    steps = np.arange(count - 1, dtype=float)
+    grid = np.empty(count, dtype=float)
+    grid[:-1] = 1.0 + steps * (length - 1) / (count - 1)
+    grid[-1] = float(length)
+    return np.floor(grid + 0.5).astype(int) - 1
 
 
 def _cells(value: np.ndarray) -> list[str]:
@@ -89,6 +109,26 @@ def test_plane_sessions_load_and_fit(real_result: dict[str, np.ndarray], repo_ro
         path = repo_root / "data" / "oct" / "plane" / name
         translation, rotation, position, direction, scan = load_plane_yaml(path)
         assert translation.shape[0] == rotation.shape[0] == scan.shape[0]
+        raw = _raw_profiles(path)
+        for index, profile in enumerate(raw):
+            np.testing.assert_allclose(
+                position[index, 0], float(np.mean(profile[:, 0])), atol=1e-12
+            )
+            np.testing.assert_allclose(
+                position[index, 2], float(np.mean(profile[:, 2])), atol=1e-12
+            )
+            slope = float(np.polyfit(profile[:, 0], profile[:, 2], 1)[0])
+            theta = np.arctan(slope)
+            np.testing.assert_allclose(
+                direction[index],
+                [np.cos(theta), 0.0, np.sin(theta)],
+                atol=1e-12,
+            )
+        count = scan.shape[1]
+        for index, profile in enumerate(raw):
+            if profile.shape[0] > count:
+                chosen = _matlab_round_indices(profile.shape[0], count)
+                np.testing.assert_allclose(scan[index], profile[chosen], atol=0.0)
         assert scan.shape[1] <= 5000
         assert scan.shape[2] == 3
         np.testing.assert_allclose(position[:, 1], 0.0, atol=0.0)
