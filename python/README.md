@@ -143,7 +143,7 @@ cannot see `pagemtimes.m`, `eul2rotm.m`, or the other stand-ins.
 Regenerate (Octave 8.4 is what produced the committed files):
 
 ```bash
-python python/tools/octave/export_fixtures.py
+python tools/octave/export_fixtures.py
 ```
 
 `tests/fixtures/MANIFEST.json` hashes array contents. MAT headers include a

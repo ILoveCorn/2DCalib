@@ -12,7 +12,7 @@ are not ported.
 | Column | Bound against the saved poses |
 |---|---|
 | Proposed (`plane_jnt_gh`) | translation and rotation, atol 1e-8 |
-| TRO 2016 | position ≤ 0.05 mm, angle ≤ 0.01 deg |
+| TRO 2016 | position ≤ 1e-4 mm, angle ≤ 1e-4 deg |
 | RCIM 2020 | translation atol 1e-8, angle ≤ 1e-4 deg |
 | MEAS 2023 | translation and rotation, atol 1e-8 |
 | Measured | exact copy of `data/measure_260219_1144.mat` |
@@ -23,6 +23,11 @@ The solver's reported time is stored and is not compared. The saved
 after that rename. Sphere files are sorted the same way. Both counts are 10,
 so the MATLAB branch that copies the first sphere result is not used on this
 dataset.
+
+`plane_tro2016` stops on MATLAB's function tolerance. On this result file the
+largest gap after that stop is 1.5e-6 mm and 1.7e-8 in a rotation entry. The
+1e-4 bounds are that check. They are not a fit to the observed gap. The
+returned pose can still be an early stop and depends on the initial value.
 
 ## Plane reconstruction
 
