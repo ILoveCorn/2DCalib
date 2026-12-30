@@ -13,8 +13,8 @@ Batch axes come first:
   ``pOn (m, 3)``, ``vOn (m, 3)``, ``scanO (m, n_points, 3)``. ``pOn`` and
   ``vOn`` are the mean and the degree-1 ``polyfit`` of each original profile.
   ``scanO`` is a separate resample to ``min(5000, shortest scan)`` with
-  MATLAB's ``round(linspace)`` (half away from zero), which is not
-  ``np.linspace`` and not ``np.round``.
+  ``round(linspace)`` as Octave 8.4 builds it, rounded half away from zero.
+  That grid is not ``np.linspace`` and the rounding is not ``np.round``.
 * ``load_test_yaml`` keeps each scan at its own length: a tuple of ``(n_i, 3)``
   arrays. ``center_sign_y`` is ``-sign_y`` from ``pose.center_side``, or ``0``
   when that field is absent.
@@ -194,21 +194,36 @@ def _resample(points: np.ndarray, count: int) -> np.ndarray:
 
 
 def _matlab_indices(length: int, count: int) -> np.ndarray:
-    """0-based ``round(linspace(1, length, count))`` with MATLAB half-up rounding.
+    """0-based ``round(linspace(1, length, count))`` with half-up rounding.
 
-    MATLAB ``linspace`` is ``1 + k * (length - 1) / (count - 1)``, with the last
-    sample pinned to ``length``. ``np.linspace`` can land on the other side of a
-    half-integer, and ``np.round`` uses banker's rounding.
+    The grid follows Octave 8.4 ``linspace`` (``liboctave/array/dRowVector.cc``),
+    which builds the sequence from both ends. Octave 6.1 adopted that
+    construction to match MATLAB R2019b. A one-sided product
+    ``1 + k * (length - 1) / (count - 1)`` can land on the other side of a
+    half-integer. ``np.round`` uses banker's rounding; MATLAB ``round`` is
+    half away from zero.
     """
     if count < 1:
         raise ValueError("resample count must be positive")
-    if count == 1:
-        return np.array([0], dtype=int)
-    steps = np.arange(count - 1, dtype=float)
-    grid = np.empty(count, dtype=float)
-    grid[:-1] = 1.0 + steps * (length - 1) / (count - 1)
-    grid[-1] = float(length)
+    grid = _octave_linspace(1.0, float(length), count)
     return np.floor(grid + 0.5).astype(int) - 1
+
+
+def _octave_linspace(start: float, end: float, count: int) -> np.ndarray:
+    """``linspace(start, end, count)`` with the Octave 8.4 both-ends construction."""
+    if count == 1:
+        return np.array([end], dtype=float)
+    grid = np.empty(count, dtype=float)
+    grid[0] = start
+    grid[-1] = end
+    delta = (end - start) / (count - 1)
+    half = count // 2
+    for index in range(1, half):
+        grid[index] = start + index * delta
+        grid[count - 1 - index] = end - index * delta
+    if count % 2 == 1:
+        grid[half] = 0.0 if start == -end else (start + end) / 2.0
+    return grid
 
 
 def _line_from_profiles(scans: list[np.ndarray]) -> tuple[np.ndarray, np.ndarray]:

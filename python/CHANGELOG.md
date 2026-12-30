@@ -13,7 +13,8 @@ This version is not published to PyPI. The other baselines are not included.
 - Octave reference fixtures under `tests/fixtures/`, including `bug_impact.mat`.
 - `so3`, `rotations`, `fitting`, `metrics`, and the OCT YAML readers.
   `load_plane_yaml` fits `pOn` and `vOn` on the original profile and resamples
-  `scanO` with MATLAB `linspace` rounding.
+  `scanO` with Octave 8.4 `round(linspace)`, built from both ends and rounded
+  half away from zero.
 - `calib.sphere_meas2023`, checked against the Octave sphere fixture and the
   ten saved real sphere sessions.
 - `calib.plane_jnt_gh`, `calib.plane_alt_gh`, and `calib.plane_jnt_gh_decoupled`,
