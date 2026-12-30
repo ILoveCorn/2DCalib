@@ -17,6 +17,37 @@ _SOLVERS = (
 )
 
 
+@pytest.mark.parametrize(
+    ("solver", "minimum"),
+    (
+        (plane_jnt_gh, 5),
+        (plane_jnt_gh_decoupled, 5),
+        (plane_alt_gh, 4),
+    ),
+)
+def test_too_few_scans_raise(solver, minimum: int) -> None:
+    count = minimum - 1
+    translation = np.zeros((count, 3))
+    rotation = np.broadcast_to(np.eye(3), (count, 3, 3)).copy()
+    point = np.zeros((count, 3))
+    direction = np.tile(np.array([1.0, 0.0, 0.0]), (count, 1))
+    with pytest.raises(ValueError, match=f"at least {minimum} scans"):
+        solver(
+            np.zeros(3),
+            np.eye(3),
+            np.array([0.0, 0.0, 1.0]),
+            0.0,
+            np.array([0.1, 0.01]),
+            translation,
+            rotation,
+            point,
+            direction,
+            2,
+            2,
+            1e-5,
+        )
+
+
 @pytest.mark.parametrize(("name", "solver"), _SOLVERS)
 def test_solver_matches_the_octave_fixture(fixtures_dir: Path, name: str, solver) -> None:
     data = load_fixture(fixtures_dir / name)

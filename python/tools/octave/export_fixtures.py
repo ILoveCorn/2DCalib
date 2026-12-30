@@ -39,6 +39,7 @@ def _write_source(directory: Path, version: str) -> None:
             "mat_format: v7",
             "rng: Octave rng(seed) before each simulator and each bug-impact trial",
             "seeds: plane 42, iros 43, rcim2020 44, rcim2022 45, meas2023 46",
+            "stream: sim_plane_stream.mat records Octave rand/randn draws, seed 47",
             "excluded: plane_TRO2016 (Octave has no lsqnonlin)",
             "bug_line: fun/calib/line_RCIM2022.m:58",
             "bug_sim: fun/sim/simMEAS2023.m:90",

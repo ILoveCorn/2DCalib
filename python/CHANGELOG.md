@@ -8,9 +8,12 @@ five simulation experiment scripts. This version is not published to PyPI.
 ### Added
 
 - `handeye2d` package skeleton (`numpy`, `scipy`, `pyyaml`), pytest, and ruff.
-- GitHub Actions for the Python tree, plus a manual/weekly Octave fixture check.
+- GitHub Actions for the Python tree, a wheel install check, and an Octave
+  fixture check on demand, weekly, and on pull requests that touch the fixtures.
 - Octave reference fixtures under `tests/fixtures/`, including `bug_impact.mat`.
 - `so3`, `rotations`, `fitting`, `metrics`, and the OCT YAML readers.
+  `load_plane_yaml` fits `pOn` and `vOn` on the original profile and resamples
+  `scanO` with MATLAB `linspace` rounding.
 - `calib.sphere_meas2023`, checked against the Octave sphere fixture and the
   ten saved real sphere sessions.
 - `calib.plane_jnt_gh`, `calib.plane_alt_gh`, and `calib.plane_jnt_gh_decoupled`,
@@ -18,7 +21,10 @@ five simulation experiment scripts. This version is not published to PyPI.
   for the joint solver, the ten saved real plane sessions.
 - `sim.sim_plane` and `sim.sim_plane_batch`. A seed of `sim_plane` reproduces
   that function. `sim_plane_batch` draws many sessions for plane-fit residuals
-  and does not replay sequential `sim_plane` calls.
+  and does not replay sequential `sim_plane` calls. `sim_plane_stream.mat`
+  stores the Octave draws, and the test replays them.
+- Gauss-Helmert solvers raise `ValueError` when there are too few scans:
+  5 for the joint and decoupled models, 4 for the alternating model.
 - Baseline solvers `plane_tro2016`, `plane_rcim2020`, `plane_iros2015`, and
   `line_rcim2022` (`sphere_meas2023` was already present), plus simulators
   `sim_iros2015`, `sim_rcim2020`, `sim_rcim2022`, and `sim_meas2023`.
@@ -49,8 +55,17 @@ MATLAB sources are unchanged. See `docs/bug-impact.md`.
   `ub(:,(1:(mt-1))+(mt-1))`.
 - `sim_meas2023` clips the sample arc with `xMax`.
   `fun/sim/simMEAS2023.m:90` uses `zMax`.
-- `plane_tro2016` stops on the flat shoulder of the Euler-angle cost, where
-  `lsqnonlin` stops. SciPy's relative function tolerance would otherwise
-  continue into a lower, distant basin. SciPy builds that still accept
-  Python 3.10 have no `least_squares` callback, so that stop also runs from
-  the Jacobian evaluated at each accepted point.
+- `plane_tro2016` stops the rotation solve on MATLAB's function tolerance,
+  `1e-6 * (1 + |f|)`, where `f` is the previous sum of squares. The returned
+  pose can be an early stop and depends on the initial value. SciPy builds
+  without a `least_squares` callback apply the same test from the Jacobian
+  at each accepted point.
+- `plane_rcim2020` requires at least 9 scans. `plane_tro2016` requires at
+  least 3. Both plane iterators warn if they reach 500 iterations.
+- `sim_meas2023` sets the middle sphere height to 0 when `mt` is odd, matching
+  MATLAB `linspace`. NumPy can otherwise leave a few ulps, and `sign` then
+  flips the centre scan.
+- The Gauss-Helmert variance update does not warn when a negative variance
+  factor makes the reported sigma a square root of a negative number. The
+  returned sigma stays NaN in that case. The pose does not use that square
+  root.
