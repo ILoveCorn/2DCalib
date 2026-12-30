@@ -232,7 +232,12 @@ def _solve(
         started = time.perf_counter()
         factor = _redundancy_factor(weight_t, state, scale, residual_t, residual_R)
         scale = factor * scale
-        variance = np.sqrt(scale[np.array([0, 3])])
+        # The pose update uses ``scale``. ``variance`` is only the reported
+        # sigma. A negative variance factor makes that radicand negative, and
+        # the square root is then NaN, as a negative MATLAB ``sqrt`` is complex.
+        # Leave the NaN. Clipping it would change the reported sigma.
+        with np.errstate(invalid="ignore"):
+            variance = np.sqrt(scale[np.array([0, 3])])
         elapsed += time.perf_counter() - started
         if float(np.max(np.abs(factor - 1.0))) < _VFE_TOL or outer == iOmax:
             break

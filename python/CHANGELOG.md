@@ -61,3 +61,7 @@ MATLAB sources are unchanged. See `docs/bug-impact.md`.
 - `sim_meas2023` sets the middle sphere height to 0 when `mt` is odd, matching
   MATLAB `linspace`. NumPy can otherwise leave a few ulps, and `sign` then
   flips the centre scan.
+- The Gauss-Helmert variance update does not warn when a negative variance
+  factor makes the reported sigma a square root of a negative number. The
+  returned sigma stays NaN in that case. The pose does not use that square
+  root.

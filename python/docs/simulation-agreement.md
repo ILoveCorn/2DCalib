@@ -23,7 +23,8 @@ change the position error once pose noise is present (`bug-impact.md`).
 (`fun/sim/simMEAS2023.m:90`). These scripts set `sigmaO = 0`, so that arc fix
 changes Tang only at round-off. The fixture that moves Tang by millimeters
 uses `sigmaO = 0.05`. Kang uses `scipy.optimize.least_squares`, not
-`lsqnonlin`.
+`lsqnonlin`, and stops on MATLAB's function tolerance. The Kang row is that
+stop, not the earlier shoulder rule.
 
 ## Noise level
 
@@ -33,7 +34,7 @@ Isotropic position medians, in millimeters, at 0.01 / 0.1 / 0.5 / 1:
 |---|---:|---:|---:|---:|
 | Xu | 0.046 | 0.349 | 1.820 | 2.279 |
 | Proposed | 0.006 | 0.073 | 0.471 | 0.822 |
-| Kang | 0.009 | 0.091 | 0.580 | 0.932 |
+| Kang | 0.009 | 0.091 | 0.564 | 0.929 |
 | Sharifzadeh | 0.034 | 0.247 | 1.304 | 2.194 |
 | Carlson | 0.027 | 0.267 | 1.098 | 1.698 |
 | Tang | 0.011 | 0.076 | 0.460 | 1.031 |
@@ -44,7 +45,7 @@ Isotropic orientation medians, in degrees:
 |---|---:|---:|---:|---:|
 | Xu | 1.415 | 10.599 | 59.057 | 65.722 |
 | Proposed | 0.007 | 0.057 | 0.401 | 0.750 |
-| Kang | 0.030 | 0.305 | 1.650 | 2.488 |
+| Kang | 0.030 | 0.302 | 1.794 | 2.541 |
 | Sharifzadeh | 0.863 | 6.908 | 36.053 | 55.927 |
 | Carlson | 0.686 | 7.589 | 30.882 | 45.309 |
 | Tang | 0.027 | 0.350 | 1.831 | 2.696 |
