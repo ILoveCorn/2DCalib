@@ -8,6 +8,7 @@ import pytest
 from fixture_io import load_fixture, scalar
 from handeye2d.calib import plane_alt_gh, plane_jnt_gh, plane_jnt_gh_decoupled
 from handeye2d.metrics import calibration_error
+from handeye2d.rotations import eul_to_rotm
 from layout import rotations, vectors
 
 _SOLVERS = (
@@ -46,6 +47,45 @@ def test_too_few_scans_raise(solver, minimum: int) -> None:
             2,
             1e-5,
         )
+
+
+@pytest.mark.parametrize(("name", "solver"), _SOLVERS)
+def test_exact_full_rank_fit_reports_zero_variance(name: str, solver) -> None:
+    rng = np.random.default_rng(17)
+    count = 24
+    # Signed permutation rotations give exactly representable plane constraints.
+    hand_R = np.rint(eul_to_rotm(rng.integers(0, 4, (count, 3)) * (np.pi / 2), "ZYX"))
+    point = rng.integers(-5, 6, (count, 3)).astype(float)
+    world_direction = np.eye(3)[rng.integers(0, 2, count)]
+    direction = np.einsum("mji,mj->mi", hand_R, world_direction)
+    truth_t = np.array([1.0, 2.0, 3.0])
+    normal = np.array([0.0, 0.0, 1.0])
+    distance = 4.0
+    hand_t = rng.integers(-5, 6, (count, 3)).astype(float)
+    hand_t[:, 2] = distance - np.einsum("mi,mi->m", hand_R[:, 2], point + truth_t)
+
+    result = solver(
+        truth_t,
+        np.eye(3),
+        normal,
+        distance,
+        np.array([0.1, 0.01]),
+        hand_t,
+        hand_R,
+        point,
+        direction,
+        3,
+        3,
+        1e-10,
+    )
+
+    np.testing.assert_allclose(result.tO2H, truth_t, atol=1e-14)
+    np.testing.assert_allclose(result.RO2H, np.eye(3), atol=1e-14)
+    np.testing.assert_allclose(result.n, normal, atol=1e-14)
+    np.testing.assert_allclose(result.d, distance, atol=1e-14)
+    np.testing.assert_allclose(result.tH2W, hand_t, atol=1e-14)
+    np.testing.assert_allclose(result.RH2W, hand_R, atol=1e-14)
+    np.testing.assert_array_equal(result.sigma, np.zeros(2))
 
 
 @pytest.mark.parametrize(("name", "solver"), _SOLVERS)

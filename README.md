@@ -60,11 +60,18 @@ not shadow MATLAB built-ins.
 
 ## Python implementation
 
-A Python package is in [`python/`](python/README.md). The import name is
-`handeye2d`. This repository's MATLAB code is unchanged. The Python tree has
-the geometry utilities, the OCT YAML readers, the MEAS2023 closed form, the
-Gauss-Helmert plane solvers, the plane simulator, tests, and Octave reference
-fixtures. The other baselines are not ported yet.
+The Python port is [`python/`](python/README.md). The import name is
+`handeye2d`. MATLAB in this repository is unchanged.
+
+- Install, the minimal `plane_jnt_gh` example, the function map, and the
+  commands that reproduce the experiments: [`python/README.md`](python/README.md)
+- The two bugs Python corrects, with the measured effect:
+  [`python/docs/bug-impact.md`](python/docs/bug-impact.md)
+- What a reduced simulation run says about the paper:
+  [`python/docs/simulation-agreement.md`](python/docs/simulation-agreement.md)
+
+`real_sphere` and `measure` are not in the port. Nothing here is published to
+PyPI or Zenodo. Cite the paper in [Citation](#citation).
 
 ## Repository structure
 
@@ -75,7 +82,7 @@ fixtures. The other baselines are not ported yet.
 │  ├─ oct/sphere/      Sphere target datasets (10 sessions)
 │  └─ measure_*.mat    Reference hand-eye transformations from fiducial registration
 ├─ evaluation/         Simulation and real-world experiment scripts
-├─ python/             Python package (geometry, Gauss-Helmert, MEAS2023) and Octave fixtures
+├─ python/             Python package, simulation experiments, and Octave fixtures
 ├─ fun/
 │  ├─ calib/           Proposed method, its variants, and baseline methods
 │  ├─ sim/             Synthetic data generators
@@ -125,10 +132,10 @@ The step 3 scripts load the precomputed `result/real_calibration_260219_1146.mat
 
 ### Known limitations
 
-- `sim_accuracy_vs_initial_deviation.m` calls `plane_Jnt_GH_debug`, which reports iteration counts and is not included in this repository.
-- Method 3 in `sim_accuracy_vs_noise_level.m` calls `plane_Alt_GH_debug`, which is not included. It is disabled by default.
+- `sim_accuracy_vs_initial_deviation.m` calls `plane_Jnt_GH_debug`, which reports iteration counts and is not included in this repository. The Python script calls `plane_jnt_gh` and omits those columns.
+- Method 3 in `sim_accuracy_vs_noise_level.m` calls `plane_Alt_GH_debug`, which is not included. It is disabled by default. The Python noise script does not call it. The Python measurement-count script also drops the GPU method.
 - `real_filter_comparison.m` needs the unfiltered raw recording `oct_checkerboard_250714_2030_distorted.yaml`, which is not included.
-- `fun/calib/line_RCIM2022.m` (line 58) and `fun/sim/simMEAS2023.m` (line 90) each contain a known bug. They are left unchanged here. The Python fixtures measure the effect; see [`python/README.md`](python/README.md).
+- `fun/calib/line_RCIM2022.m` (line 58) and `fun/sim/simMEAS2023.m` (line 90) each contain a known bug. They are left unchanged here. Python uses the corrected behavior. The measured effect is in [`python/docs/bug-impact.md`](python/docs/bug-impact.md). The shipped simulation scripts use `sigmaO = 0`, so the `simMEAS2023` fix changes those Tang tables only at round-off.
 
 ## Using your own data
 
@@ -184,7 +191,7 @@ If you use this code or data, please cite:
 }
 ```
 
-GitHub also offers this citation through **Cite this repository** ([`CITATION.cff`](CITATION.cff)).
+GitHub also offers this citation through **Cite this repository** ([`CITATION.cff`](CITATION.cff)). The Python port uses the same article. `CITATION.cff` lists `Python` among its keywords. There is no separate Zenodo record for the port.
 
 ## License
 

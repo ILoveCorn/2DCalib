@@ -26,6 +26,7 @@ from handeye2d.so3 import exp, hat, jr, log
 
 Kind = Literal["joint", "alternating", "decoupled"]
 _VFE_TOL = 1e-4
+_ROUND_OFF = 8 * np.finfo(float).eps
 
 
 @dataclass(frozen=True)
@@ -33,9 +34,9 @@ class PlaneGhResult:
     """Estimates from one Gauss-Helmert solve.
 
     ``tH2W`` and ``RH2W`` are the corrected hand-world poses. ``sigma`` is
-    ``[sigma_t, sigma_R]``. ``time`` is seconds spent in the accepted steps
-    and the variance update. The extra Jacobian pass is not included, matching
-    where MATLAB calls ``toc``.
+    ``[sigma_t, sigma_R]``, both zero for an exact fit. ``time`` is seconds
+    spent in the accepted steps and the variance update. The extra Jacobian
+    pass is not included, matching where MATLAB calls ``toc``.
     """
 
     tO2H: np.ndarray
@@ -230,9 +231,29 @@ def _solve(
         if weight_t is None:
             raise RuntimeError("variance update ran before an accepted step")
         started = time.perf_counter()
+        # A full-rank fit with no measurement corrections has zero variance.
+        # Keep the accepted solution; zero covariance cannot weight another pass.
+        position_atol = _ROUND_OFF * max(
+            np.max(np.abs(point_h)), np.max(np.abs(corrected_t)), abs(distance)
+        )
+        if (
+            np.max(np.abs(residual_t)) <= position_atol
+            and np.max(np.abs(residual_R - np.eye(3))) <= _ROUND_OFF
+            and np.max(np.abs(point_w @ normal - distance)) <= position_atol
+            and np.max(np.abs(direction_w @ normal)) <= _ROUND_OFF * np.max(np.abs(direction_w))
+            and np.linalg.matrix_rank(state.jacobian_x.reshape(-1, nx)) == nx
+        ):
+            variance = np.zeros_like(variance)
+            elapsed += time.perf_counter() - started
+            break
         factor = _redundancy_factor(weight_t, state, scale, residual_t, residual_R)
         scale = factor * scale
-        variance = np.sqrt(scale[np.array([0, 3])])
+        # The pose update uses ``scale``. ``variance`` is only the reported
+        # sigma. A negative variance factor makes that radicand negative, and
+        # the square root is then NaN, as a negative MATLAB ``sqrt`` is complex.
+        # Leave the NaN. Clipping it would change the reported sigma.
+        with np.errstate(invalid="ignore"):
+            variance = np.sqrt(scale[np.array([0, 3])])
         elapsed += time.perf_counter() - started
         if float(np.max(np.abs(factor - 1.0))) < _VFE_TOL or outer == iOmax:
             break

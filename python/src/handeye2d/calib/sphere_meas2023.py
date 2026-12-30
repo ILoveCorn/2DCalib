@@ -1,8 +1,7 @@
 """Closed-form sphere hand-eye calibration (Tang, MEAS 2023).
 
-This is the one calibration routine pulled into the foundation milestone so
-the saved real-data result can be checked. The other solvers are not in this
-version. There is no ``_debug`` variant and no iteration count.
+Closed-form sphere hand-eye estimate. There is no ``_debug`` variant and no
+iteration count. The other baseline solvers live beside this module.
 
 Inputs are batch-first, which is the column-major reshape of the MATLAB
 arrays used by ``sphere_MEAS2023``:
@@ -11,8 +10,9 @@ arrays used by ``sphere_MEAS2023``:
 * ``RH2Wn`` ``(m, 3, 3)`` — one orientation per group, not per position
 * ``pcOe`` ``(m, mt, 3)`` — sphere centers in the OCT frame
 
-``m`` is the number of orientations and ``mt`` is the number of positions of
-each orientation. Both must be at least 2.
+At least three orientations and two positions per orientation are required.
+The center differences and relative orientations must also constrain the
+rotation and translation, respectively.
 """
 
 from __future__ import annotations
@@ -35,8 +35,8 @@ def sphere_meas2023(
     if translation.ndim != 3 or translation.shape[-1] != 3:
         raise ValueError(f"tH2Wn expected (m, mt, 3), got {translation.shape}")
     n_pose, n_position, _ = translation.shape
-    if n_pose < 2 or n_position < 2:
-        raise ValueError("sphere_meas2023 needs at least two orientations and two positions")
+    if n_pose < 3 or n_position < 2:
+        raise ValueError("sphere_meas2023 needs at least three orientations and two positions")
     if rotation.shape != (n_pose, 3, 3):
         raise ValueError(f"RH2Wn expected {(n_pose, 3, 3)}, got {rotation.shape}")
     if center.shape != translation.shape:
@@ -55,7 +55,9 @@ def sphere_meas2023(
     design_b = np.reshape(hand_delta, (3, -1), order="F")
 
     # [U,~,V] = svd(A*B'); R = V*U'. V from NumPy is Vh.T.
-    left, _, vh = np.linalg.svd(design_a @ design_b.T, full_matrices=True)
+    left, singular, vh = np.linalg.svd(design_a @ design_b.T, full_matrices=True)
+    if singular[1] <= 3 * np.finfo(float).eps * singular[0]:
+        raise ValueError("sphere_meas2023 rotation is not identifiable from the center differences")
     right = vh.T.copy()
     estimated_R = right @ left.T
     if abs(np.linalg.det(estimated_R) - 1.0) > 1e-5:
@@ -72,6 +74,8 @@ def sphere_meas2023(
     difference = rotation_m[:, :, :1] - rotation_m[:, :, 1:]
     blocks = [difference[:, :, k] for k in range(n_pose - 1) for _ in range(n_position)]
     regressor = np.vstack(blocks)
-    estimated_t, *_ = np.linalg.lstsq(regressor, target, rcond=None)
+    estimated_t, _, rank, _ = np.linalg.lstsq(regressor, target, rcond=None)
+    if rank < 3:
+        raise ValueError("sphere_meas2023 translation is not identifiable from the orientations")
     elapsed = time.perf_counter() - started
     return estimated_t.reshape(3), estimated_R, float(elapsed)
