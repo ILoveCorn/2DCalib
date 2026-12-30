@@ -135,7 +135,7 @@ The step 3 scripts load the precomputed `result/real_calibration_260219_1146.mat
 - `sim_accuracy_vs_initial_deviation.m` calls `plane_Jnt_GH_debug`, which reports iteration counts and is not included in this repository. The Python script calls `plane_jnt_gh` and omits those columns.
 - Method 3 in `sim_accuracy_vs_noise_level.m` calls `plane_Alt_GH_debug`, which is not included. It is disabled by default. The Python noise script does not call it. The Python measurement-count script also drops the GPU method.
 - `real_filter_comparison.m` needs the unfiltered raw recording `oct_checkerboard_250714_2030_distorted.yaml`, which is not included.
-- `fun/calib/line_RCIM2022.m` (line 58) and `fun/sim/simMEAS2023.m` (line 90) each contain a known bug. They are left unchanged here. Python uses the corrected behavior. The measured effect is in [`python/docs/bug-impact.md`](python/docs/bug-impact.md).
+- `fun/calib/line_RCIM2022.m` (line 58) and `fun/sim/simMEAS2023.m` (line 90) each contain a known bug. They are left unchanged here. Python uses the corrected behavior. The measured effect is in [`python/docs/bug-impact.md`](python/docs/bug-impact.md). The shipped simulation scripts use `sigmaO = 0`, so the `simMEAS2023` fix changes those Tang tables only at round-off.
 
 ## Using your own data
 
