@@ -3,7 +3,7 @@
 ``tH2Wn`` and ``pOn`` are ``(m, mt, 3)`` and ``RH2Wn`` is ``(m, 3, 3)``, the
 batch-first form of the MATLAB ``(3, mt, m)`` arrays. ``m`` is the number of
 orientations and ``mt`` is the number of positions on the line. The solver
-requires ``m >= 2`` and ``mt >= 3``.
+requires ``m >= 3``, ``mt >= 3``, and a full-rank translation design.
 
 The MATLAB source at ``fun/calib/line_RCIM2022.m:58`` writes every pose into
 the same columns, ``ub(:,(1:(mt-1))+(mt-1))``. This port writes pose ``i``
@@ -129,7 +129,9 @@ def _translation(
             target[block] = skew @ mapped
         if position > 0:
             design[width * position : width * (position + 1)] = design[:width]
-    solved, *_ = np.linalg.lstsq(design, target, rcond=None)
+    solved, _, rank, _ = np.linalg.lstsq(design, target, rcond=None)
+    if rank < 3:
+        raise ValueError("line_rcim2022 translation design is rank deficient")
     return np.asarray(solved, dtype=float).reshape(3)
 
 
@@ -137,8 +139,9 @@ def _shape(translation: np.ndarray, rotation: np.ndarray, point: np.ndarray) -> 
     if translation.ndim != 3 or translation.shape[-1] != 3:
         raise ValueError(f"tH2Wn expected (m, mt, 3), got {translation.shape}")
     n_pose, n_position, _ = translation.shape
-    if n_pose < 2 or n_position < 3:
-        raise ValueError("line_rcim2022 needs at least two orientations and three positions")
+    # With only one pair, the skew projection has rank at most two.
+    if n_pose < 3 or n_position < 3:
+        raise ValueError("line_rcim2022 needs at least three orientations and three positions")
     if rotation.shape != (n_pose, 3, 3):
         raise ValueError(f"RH2Wn expected {(n_pose, 3, 3)}, got {rotation.shape}")
     if point.shape != translation.shape:

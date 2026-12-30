@@ -11,6 +11,7 @@ from fixture_io import load_fixture, scalar
 from handeye2d.calib import line_rcim2022, plane_iros2015, plane_rcim2020, plane_tro2016
 from handeye2d.calib.line_rcim2022 import _direction_samples
 from handeye2d.metrics import calibration_error
+from handeye2d.sim import sim_rcim2022
 from layout import rotations, vectors
 
 
@@ -50,6 +51,38 @@ def test_line_rcim2022_matches_the_patched_octave_fixture(fixtures_dir: Path) ->
         vectors(data["tH2Wn"]), rotations(data["RH2Wn"]), vectors(data["pOn"])
     )
     _assert_pose(data, translation, rotation)
+
+
+def test_line_rcim2022_rejects_two_orientations(fixtures_dir: Path) -> None:
+    data = load_fixture(fixtures_dir / "line_rcim2022.mat")
+    with pytest.raises(ValueError, match="at least three orientations"):
+        line_rcim2022(
+            vectors(data["tH2Wn"])[:2], rotations(data["RH2Wn"])[:2], vectors(data["pOn"])[:2]
+        )
+
+
+def test_line_rcim2022_rejects_same_axis_orientations() -> None:
+    covariance = 1e-18 * np.eye(3)
+    simulation = sim_rcim2022(
+        np.zeros(3),
+        np.array([0.0, 0.0, 1.0]),
+        50.0,
+        5.0,
+        2.0,
+        np.array([12.0, -7.0, 30.0]),
+        np.eye(3),
+        covariance,
+        covariance,
+        0.0,
+        0.3,
+        0.2,
+        4,
+        1,
+        3,
+        np.random.default_rng(2),
+    )
+    with pytest.raises(ValueError, match="translation design is rank deficient"):
+        line_rcim2022(simulation.tH2Wn, simulation.RH2Wn, simulation.pOn)
 
 
 def test_short_sessions_raise() -> None:

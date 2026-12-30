@@ -17,6 +17,7 @@ import numpy as np
 
 from handeye2d.rotations import eul_to_rotm
 from handeye2d.sim._draw import draw
+from handeye2d.sim._grid import linspace
 from handeye2d.so3 import exp
 
 
@@ -59,8 +60,8 @@ def sim_rcim2022(
 
     sensor_r0 = _sensor_frame(direction)
     beta, alpha = np.meshgrid(
-        np.linspace(-betaMax, betaMax, int(mBeta)),
-        np.linspace(-alphaMax, alphaMax, int(mAlpha)),
+        linspace(-betaMax, betaMax, int(mBeta)),
+        linspace(-alphaMax, alphaMax, int(mAlpha)),
         indexing="ij",
     )
     euler = np.column_stack((np.zeros(n_pose), alpha.ravel(order="F"), beta.ravel(order="F")))

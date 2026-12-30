@@ -18,6 +18,7 @@ import numpy as np
 
 from handeye2d.rotations import eul_to_rotm
 from handeye2d.sim._draw import draw
+from handeye2d.sim._grid import linspace
 from handeye2d.so3 import exp
 
 _POINTS_PER_SCAN = 20
@@ -56,9 +57,9 @@ def sim_rcim2020(
     orientation_chol = _isotropic(float(eR), 3, 3.0)
     image_chol = _isotropic(float(eO), 2, 2.0)
     _, _, plane_R, sensor_r0 = _plane_frame(normal)
-    yaw = np.linspace(0.0, 2.0 * np.pi, count)
-    pitch = np.linspace(-np.pi / 4.0, np.pi / 4.0, count)
-    roll = np.linspace(-np.pi / 4.0, np.pi / 4.0, count)
+    yaw = linspace(0.0, 2.0 * np.pi, count)
+    pitch = linspace(-np.pi / 4.0, np.pi / 4.0, count)
+    roll = linspace(-np.pi / 4.0, np.pi / 4.0, count)
     euler = np.column_stack((yaw, pitch, roll))
     clean_R = np.einsum("ij,mjk->mik", sensor_r0, eul_to_rotm(euler, "ZXY")) @ hand_R.T
     orientation_noise = orientation_chol @ draw(rng, (3, count))

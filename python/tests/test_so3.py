@@ -47,6 +47,21 @@ def test_log_exp_roundtrip_away_from_pi() -> None:
     np.testing.assert_allclose(so3.log(matrices), scipy_log, atol=1e-8)
 
 
+def test_log_exp_roundtrip_at_and_near_pi() -> None:
+    axis = np.array([1.0, 2.0, -3.0]) / np.sqrt(14.0)
+    half_turn = 2.0 * np.outer(axis, axis) - np.eye(3)
+    np.testing.assert_allclose(so3.exp(so3.log(half_turn)), half_turn, atol=1e-13)
+
+    rotvecs = np.array([[np.pi - 1e-8, 0.0, 0.0], axis * (np.pi - 1e-7)])
+    matrices = so3.exp(rotvecs)
+    np.testing.assert_allclose(so3.log(matrices), rotvecs, atol=1e-13)
+
+    batch = np.array([[half_turn, np.eye(3)], [matrices[0], matrices[1]]])
+    recovered = so3.log(batch)
+    assert recovered.shape == (2, 2, 3)
+    np.testing.assert_allclose(so3.exp(recovered), batch, atol=1e-13)
+
+
 def test_small_angle_log_uses_half_the_vee() -> None:
     angle = 1e-12
     rotation = so3.exp(np.array([angle, 0.0, 0.0]))

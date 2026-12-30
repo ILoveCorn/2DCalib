@@ -25,7 +25,7 @@ from experiments._common import (
     TOL,
     add_common_arguments,
     parallel_map,
-    save_figure,
+    save_figures,
     trial_sequences,
     use_headless,
     write_outputs,
@@ -130,11 +130,7 @@ def main(argv: list[str] | None = None) -> dict:
         MARKERS,
         [item[3] for item in COUNT_METHODS],
     )
-    save_figure(figure, args.out, stem)
-    if not args.no_show:
-        import matplotlib.pyplot as plt
-
-        plt.show()
+    save_figures(args.out, {stem: figure}, no_show=args.no_show)
     return {"e_pos": e_pos, "e_rot": e_rot, "time": elapsed, "m": measurements, "out": args.out}
 
 
