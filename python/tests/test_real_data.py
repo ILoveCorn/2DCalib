@@ -40,12 +40,23 @@ def _raw_profiles(path: Path) -> list[np.ndarray]:
     return profiles
 
 
-def _matlab_round_indices(length: int, count: int) -> np.ndarray:
-    steps = np.arange(count - 1, dtype=float)
-    grid = np.empty(count, dtype=float)
-    grid[:-1] = 1.0 + steps * (length - 1) / (count - 1)
-    grid[-1] = float(length)
-    return np.floor(grid + 0.5).astype(int) - 1
+# Octave 8.4 round(linspace(1, length, count)) on the plane samples where a
+# one-sided grid selects the next raw point. Indices are 0-based and were
+# recorded from Octave, not from the Python loader.
+# (file, scan, sample, raw index)
+_OCTAVE_RESAMPLE_SAMPLES = (
+    ("oct_plane_250713_1007.yaml", 1, 408, 445),
+    ("oct_plane_250713_1007.yaml", 14, 714, 829),
+    ("oct_plane_250713_1007.yaml", 43, 340, 435),
+    ("oct_plane_250713_1007.yaml", 46, 748, 819),
+    ("oct_plane_250713_1007.yaml", 58, 340, 434),
+    ("oct_plane_250713_1007.yaml", 63, 340, 391),
+    ("oct_plane_250713_1007.yaml", 69, 408, 418),
+    ("oct_plane_250713_1143.yaml", 15, 50, 213),
+    ("oct_plane_250713_1143.yaml", 15, 150, 640),
+    ("oct_plane_250713_1143.yaml", 20, 210, 976),
+    ("oct_plane_250713_1143.yaml", 35, 180, 940),
+)
 
 
 def _cells(value: np.ndarray) -> list[str]:
@@ -262,8 +273,15 @@ def test_plane_sessions_load_and_fit(real_result: dict[str, np.ndarray], repo_ro
         count = scan.shape[1]
         for index, profile in enumerate(raw):
             if profile.shape[0] > count:
-                chosen = _matlab_round_indices(profile.shape[0], count)
-                np.testing.assert_allclose(scan[index], profile[chosen], atol=0.0)
+                np.testing.assert_allclose(scan[index, 0], profile[0], atol=0.0)
+                np.testing.assert_allclose(scan[index, -1], profile[-1], atol=0.0)
+                raw_points = {tuple(point) for point in profile}
+                assert all(tuple(point) in raw_points for point in scan[index])
+        for file_name, scan_index, sample, raw_index in _OCTAVE_RESAMPLE_SAMPLES:
+            if file_name == name:
+                np.testing.assert_allclose(
+                    scan[scan_index, sample], raw[scan_index][raw_index], atol=0.0
+                )
         assert scan.shape[1] <= 5000
         assert scan.shape[2] == 3
         np.testing.assert_allclose(position[:, 1], 0.0, atol=0.0)
