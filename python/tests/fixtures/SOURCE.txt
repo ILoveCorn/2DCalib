@@ -10,4 +10,4 @@ bug_line: fun/calib/line_RCIM2022.m:58
 bug_sim: fun/sim/simMEAS2023.m:90
 shims: python/tools/octave/shims/*.m.in copied to a temporary directory at runtime
 note: MAT headers contain a timestamp; MANIFEST.json hashes array bytes
-openblas: Cooperlake. A different kernel moves SVD orientation errors by about 1e-6 deg.
+openblas: Haswell. Cooperlake needs AVX-512 and raises an illegal instruction on a Zen runner. A different kernel moves SVD orientation errors by about 1e-6 deg.
